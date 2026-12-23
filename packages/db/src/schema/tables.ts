@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   check,
+  date,
   index,
   inet,
   integer,
@@ -16,7 +17,14 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { authTokenPurposeEnum, clientTypeEnum, userRoleEnum, userStatusEnum } from './enums';
+import {
+  authTokenPurposeEnum,
+  clientTypeEnum,
+  shiftChangeTypeEnum,
+  shiftStatusEnum,
+  userRoleEnum,
+  userStatusEnum,
+} from './enums';
 
 export const hotelSettings = pgTable(
   'hotel_settings',
@@ -234,4 +242,79 @@ export const rateLimitBuckets = pgTable(
     resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
   },
   (table) => [index('rate_limit_buckets_reset_at_idx').on(table.resetAt)],
+);
+
+export interface ShiftSnapshotJson {
+  workDate: string;
+  startsAt: string;
+  endsAt: string;
+  areaId: string;
+  areaName: string;
+  employeeId: string;
+  employeeName: string;
+  status: 'SCHEDULED' | 'CONFIRMED' | 'COVERED' | 'SWAP_PENDING' | 'ABSENT';
+  notes: string | null;
+}
+
+export const shifts = pgTable(
+  'shifts',
+  {
+    id: uuid('id').primaryKey(),
+    workDate: date('work_date', { mode: 'string' }).notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    areaId: uuid('area_id')
+      .notNull()
+      .references(() => workAreas.id, { onDelete: 'restrict' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    status: shiftStatusEnum('status').notNull().default('SCHEDULED'),
+    notes: text('notes'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('shifts_work_date_area_idx')
+      .on(table.workDate, table.areaId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('shifts_employee_interval_idx')
+      .on(table.employeeId, table.startsAt, table.endsAt)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('shifts_interval_idx')
+      .on(table.startsAt, table.endsAt)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('shifts_status_idx')
+      .on(table.status)
+      .where(sql`${table.deletedAt} IS NULL`),
+    check('shifts_end_after_start_check', sql`${table.endsAt} > ${table.startsAt}`),
+    check(
+      'shifts_max_duration_24h_check',
+      sql`${table.endsAt} <= ${table.startsAt} + interval '24 hours'`,
+    ),
+  ],
+);
+
+export const shiftHistory = pgTable(
+  'shift_history',
+  {
+    id: uuid('id').primaryKey(),
+    shiftId: uuid('shift_id')
+      .notNull()
+      .references(() => shifts.id, { onDelete: 'restrict' }),
+    shiftVersion: integer('shift_version').notNull(),
+    changeType: shiftChangeTypeEnum('change_type').notNull(),
+    snapshot: jsonb('snapshot').$type<ShiftSnapshotJson>().notNull(),
+    changedBy: uuid('changed_by').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('shift_history_shift_version_idx').on(table.shiftId, table.shiftVersion),
+    index('shift_history_changed_at_idx').on(table.changedAt),
+  ],
 );

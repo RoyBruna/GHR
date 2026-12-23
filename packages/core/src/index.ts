@@ -8,5 +8,7 @@ export * from './use-cases/auth/invitations.use-case';
 export * from './use-cases/auth/login.use-case';
 export * from './use-cases/auth/password-reset.use-case';
 export * from './use-cases/auth/session.use-case';
+export * from './use-cases/roster/roster-export.use-case';
+export * from './use-cases/roster/roster.use-case';
 export * from './use-cases/settings/settings.use-case';
 export * from './use-cases/users/users.use-case';

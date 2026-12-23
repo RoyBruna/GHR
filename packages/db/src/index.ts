@@ -4,6 +4,7 @@ export * from './repositories/audit.repository';
 export * from './repositories/auth.repository';
 export * from './repositories/rate-limit.repository';
 export * from './repositories/settings.repository';
+export * from './repositories/shifts.repository';
 export * from './repositories/users.repository';
 export * from './schema/index';
 export * from './utils/ip';

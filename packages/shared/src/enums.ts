@@ -19,6 +19,15 @@ export const SHIFT_STATUSES = [
 ] as const;
 export type ShiftStatus = (typeof SHIFT_STATUSES)[number];
 
+export const SHIFT_CHANGE_TYPES = [
+  'CREATED',
+  'UPDATED',
+  'REASSIGNED',
+  'STATUS_CHANGED',
+  'DELETED',
+] as const;
+export type ShiftChangeType = (typeof SHIFT_CHANGE_TYPES)[number];
+
 export const REQUEST_TYPES = [
   'SHIFT_SWAP',
   'SHIFT_COVER',

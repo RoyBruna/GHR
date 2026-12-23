@@ -43,7 +43,7 @@ export function AuthenticatedShell({
   const navItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
       { href: '/dashboard', label: 'Panel principal' },
-      { href: '/roster', label: 'Roster y turnos', badge: 'F2', disabled: true },
+      { href: '/roster', label: 'Roster y turnos' },
       { href: '/requests', label: 'Solicitudes', badge: 'F3', disabled: true },
       { href: '/reports', label: 'Reportes de turno', badge: 'F4', disabled: true },
     ];

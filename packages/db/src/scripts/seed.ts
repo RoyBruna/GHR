@@ -1,9 +1,16 @@
 import { hash } from '@node-rs/argon2';
-import { generateUuidV7, validatePasswordPolicy } from '@ghr/shared';
+import {
+  buildShiftInterval,
+  generateUuidV7,
+  getIsoWeekRange,
+  getTodayDateOnlyInTimeZone,
+  validatePasswordPolicy,
+} from '@ghr/shared';
 import { createDatabase } from '../client';
 import { withSystemContext } from '../context';
 import { auditRepository } from '../repositories/audit.repository';
 import { settingsRepository } from '../repositories/settings.repository';
+import { shiftsRepository } from '../repositories/shifts.repository';
 import { usersRepository } from '../repositories/users.repository';
 
 const DEMO_AREAS = [
@@ -42,9 +49,10 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL must be configured.');
   }
 
-  const rawDemoPassword = process.env.SEED_DEMO_PASSWORD;
-  const demoPassword =
-    rawDemoPassword && rawDemoPassword.length > 0 ? rawDemoPassword : 'DevOperacion!2026#';
+  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  if (!demoPassword || demoPassword.length === 0) {
+    throw new Error('SEED_DEMO_PASSWORD environment variable must be set before running seed.');
+  }
   const policy = validatePasswordPolicy(demoPassword);
   if (!policy.valid) {
     throw new Error(`SEED_DEMO_PASSWORD violates policy: ${policy.violations.join(' ')}`);
@@ -146,6 +154,75 @@ async function main(): Promise<void> {
           primaryAreaId,
           areaAssignments,
         });
+      }
+
+      const ownerUser = await usersRepository.findByEmail(tx, 'owner@ghr.local');
+      const receptionUser = await usersRepository.findByEmail(tx, 'recepcion@ghr.local');
+      const housekeepingUser = await usersRepository.findByEmail(tx, 'housekeeping@ghr.local');
+      const kitchenUser = await usersRepository.findByEmail(tx, 'cocina@ghr.local');
+      const receptionAreaId = areaIds.get('RECEPTION');
+      const housekeepingAreaId = areaIds.get('HOUSEKEEPING');
+      const kitchenAreaId = areaIds.get('KITCHEN');
+
+      if (
+        ownerUser &&
+        receptionUser &&
+        housekeepingUser &&
+        kitchenUser &&
+        receptionAreaId &&
+        housekeepingAreaId &&
+        kitchenAreaId
+      ) {
+        const tz = 'America/Argentina/Buenos_Aires';
+        const today = getTodayDateOnlyInTimeZone(tz);
+        const week = getIsoWeekRange(today);
+        const existingWeekShifts = await shiftsRepository.listByRange(tx, {
+          from: week.startDate,
+          to: week.endDate,
+        });
+
+        if (existingWeekShifts.length === 0) {
+          const sampleDefs = [
+            {
+              workDate: week.days[0] ?? today,
+              startTime: '22:00',
+              endTime: '06:00',
+              areaId: receptionAreaId,
+              employeeId: receptionUser.user.id,
+              notes: 'Turno nocturno recepción (cruza medianoche)',
+            },
+            {
+              workDate: week.days[1] ?? today,
+              startTime: '07:00',
+              endTime: '15:00',
+              areaId: housekeepingAreaId,
+              employeeId: housekeepingUser.user.id,
+              notes: 'Limpieza piso 1 y 2',
+            },
+            {
+              workDate: week.days[2] ?? today,
+              startTime: '06:00',
+              endTime: '14:00',
+              areaId: kitchenAreaId,
+              employeeId: kitchenUser.user.id,
+              notes: 'Servicio de desayuno',
+            },
+          ];
+
+          for (const item of sampleDefs) {
+            const interval = buildShiftInterval(item.workDate, item.startTime, item.endTime, tz);
+            await shiftsRepository.create(tx, {
+              workDate: item.workDate,
+              startsAt: interval.startsAt,
+              endsAt: interval.endsAt,
+              areaId: item.areaId,
+              employeeId: item.employeeId,
+              status: 'SCHEDULED',
+              notes: item.notes,
+              actorId: ownerUser.user.id,
+            });
+          }
+        }
       }
 
       await auditRepository.append(tx, {

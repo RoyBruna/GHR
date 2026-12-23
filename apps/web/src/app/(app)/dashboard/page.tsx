@@ -52,7 +52,7 @@ export default async function DashboardPage() {
     {
       module: 'Roster semanal/mensual, turnos nocturnos y conflictos',
       phase: 'Fase 2',
-      active: false,
+      active: true,
     },
     {
       module: 'Solicitudes de cambio de turno y fechas importantes',
@@ -83,22 +83,30 @@ export default async function DashboardPage() {
             Bienvenido, {session.fullName}. Estado operativo del establecimiento.
           </p>
         </div>
-        {session.actor.role === 'OWNER' && (
-          <div className="flex items-center gap-2">
-            <Link
-              href="/users"
-              className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
-            >
-              Gestionar personal
-            </Link>
-            <Link
-              href="/settings"
-              className="inline-flex h-8 items-center rounded-[4px] bg-[#1E3A5F] px-3 text-[12px] font-medium text-white hover:bg-[#162C47]"
-            >
-              Configuración hotel
-            </Link>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <Link
+            href="/roster"
+            className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
+          >
+            Abrir roster
+          </Link>
+          {session.actor.role === 'OWNER' && (
+            <>
+              <Link
+                href="/users"
+                className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
+              >
+                Gestionar personal
+              </Link>
+              <Link
+                href="/settings"
+                className="inline-flex h-8 items-center rounded-[4px] bg-[#1E3A5F] px-3 text-[12px] font-medium text-white hover:bg-[#162C47]"
+              >
+                Configuración hotel
+              </Link>
+            </>
+          )}
+        </div>
       </div>
 
       <KpiStrip items={kpiItems} />

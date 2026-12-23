@@ -12,6 +12,10 @@ export async function withAuthContext<T>(
   fn: (tx: GhrTransaction) => Promise<T>,
   options?: AuthContextOptions,
 ): Promise<T> {
+  const assignedAreas = Array.from(
+    new Set([...actor.assignedAreaIds, ...(actor.primaryAreaId ? [actor.primaryAreaId] : [])]),
+  );
+
   return db.transaction(async (tx) => {
     if (options?.enforceAppRole) {
       await tx.execute(sql`SET LOCAL ROLE ghr_app_role`);
@@ -21,6 +25,9 @@ export async function withAuthContext<T>(
     await tx.execute(sql`SELECT set_config('app.user_role', ${actor.role}, true)`);
     await tx.execute(
       sql`SELECT set_config('app.managed_area_ids', ${actor.managedAreaIds.join(',')}, true)`,
+    );
+    await tx.execute(
+      sql`SELECT set_config('app.assigned_area_ids', ${assignedAreas.join(',')}, true)`,
     );
     return fn(tx);
   });
@@ -40,6 +47,7 @@ export async function withSystemContext<T>(
     await tx.execute(sql`SELECT set_config('app.user_id', '', true)`);
     await tx.execute(sql`SELECT set_config('app.user_role', '', true)`);
     await tx.execute(sql`SELECT set_config('app.managed_area_ids', '', true)`);
+    await tx.execute(sql`SELECT set_config('app.assigned_area_ids', '', true)`);
     return fn(tx);
   });
 }
