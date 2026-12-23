@@ -57,7 +57,7 @@ export default async function DashboardPage() {
     {
       module: 'Solicitudes de cambio de turno y fechas importantes',
       phase: 'Fase 3',
-      active: false,
+      active: true,
     },
     {
       module: 'Reportes de fin de turno, checklists y adjuntos R2',
@@ -89,6 +89,12 @@ export default async function DashboardPage() {
             className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
           >
             Abrir roster
+          </Link>
+          <Link
+            href="/requests"
+            className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
+          >
+            Solicitudes
           </Link>
           {session.actor.role === 'OWNER' && (
             <>

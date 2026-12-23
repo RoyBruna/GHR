@@ -2,8 +2,10 @@ import { relations } from 'drizzle-orm';
 import {
   auditLog,
   authTokens,
+  notifications,
   sessions,
   shiftHistory,
+  shiftRequests,
   shifts,
   userAreaAssignments,
   users,
@@ -72,6 +74,45 @@ export const shiftHistoryRelations = relations(shiftHistory, ({ one }) => ({
   }),
   actor: one(users, {
     fields: [shiftHistory.changedBy],
+    references: [users.id],
+  }),
+}));
+
+export const shiftRequestsRelations = relations(shiftRequests, ({ one }) => ({
+  requester: one(users, {
+    fields: [shiftRequests.requesterId],
+    references: [users.id],
+    relationName: 'requestRequester',
+  }),
+  targetEmployee: one(users, {
+    fields: [shiftRequests.targetEmployeeId],
+    references: [users.id],
+    relationName: 'requestTargetEmployee',
+  }),
+  reviewer: one(users, {
+    fields: [shiftRequests.reviewedBy],
+    references: [users.id],
+    relationName: 'requestReviewer',
+  }),
+  area: one(workAreas, {
+    fields: [shiftRequests.areaId],
+    references: [workAreas.id],
+  }),
+  shift: one(shifts, {
+    fields: [shiftRequests.shiftId],
+    references: [shifts.id],
+    relationName: 'requestShift',
+  }),
+  targetShift: one(shifts, {
+    fields: [shiftRequests.targetShiftId],
+    references: [shifts.id],
+    relationName: 'requestTargetShift',
+  }),
+}));
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  recipient: one(users, {
+    fields: [notifications.recipientId],
     references: [users.id],
   }),
 }));

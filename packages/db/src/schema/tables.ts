@@ -20,6 +20,9 @@ import {
 import {
   authTokenPurposeEnum,
   clientTypeEnum,
+  notificationTypeEnum,
+  requestStatusEnum,
+  requestTypeEnum,
   shiftChangeTypeEnum,
   shiftStatusEnum,
   userRoleEnum,
@@ -316,5 +319,74 @@ export const shiftHistory = pgTable(
   (table) => [
     index('shift_history_shift_version_idx').on(table.shiftId, table.shiftVersion),
     index('shift_history_changed_at_idx').on(table.changedAt),
+  ],
+);
+
+export const shiftRequests = pgTable(
+  'shift_requests',
+  {
+    id: uuid('id').primaryKey(),
+    requesterId: uuid('requester_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    areaId: uuid('area_id').references(() => workAreas.id, { onDelete: 'set null' }),
+    type: requestTypeEnum('type').notNull(),
+    shiftId: uuid('shift_id').references(() => shifts.id, { onDelete: 'restrict' }),
+    targetEmployeeId: uuid('target_employee_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    targetShiftId: uuid('target_shift_id').references(() => shifts.id, { onDelete: 'restrict' }),
+    startDate: date('start_date', { mode: 'string' }),
+    endDate: date('end_date', { mode: 'string' }),
+    reason: text('reason').notNull(),
+    status: requestStatusEnum('status').notNull().default('PENDING'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewComment: text('review_comment'),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('shift_requests_status_created_idx').on(table.status, table.createdAt),
+    index('shift_requests_requester_status_idx').on(table.requesterId, table.status),
+    index('shift_requests_area_status_idx').on(table.areaId, table.status),
+    index('shift_requests_shift_idx')
+      .on(table.shiftId)
+      .where(sql`${table.shiftId} IS NOT NULL`),
+    index('shift_requests_approved_unavail_idx')
+      .on(table.requesterId, table.type, table.startDate, table.endDate)
+      .where(sql`${table.status} = 'APPROVED'`),
+    check(
+      'shift_requests_reject_comment_check',
+      sql`${table.status} <> 'REJECTED' OR length(trim(coalesce(${table.reviewComment}, ''))) >= 5`,
+    ),
+    check(
+      'shift_requests_date_range_check',
+      sql`${table.endDate} IS NULL OR ${table.startDate} IS NULL OR ${table.endDate} >= ${table.startDate}`,
+    ),
+  ],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey(),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: notificationTypeEnum('type').notNull(),
+    title: varchar('title', { length: 160 }).notNull(),
+    body: text('body').notNull(),
+    entityType: varchar('entity_type', { length: 48 }).notNull(),
+    entityId: uuid('entity_id'),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('notifications_recipient_created_idx').on(table.recipientId, table.createdAt),
+    index('notifications_recipient_unread_idx')
+      .on(table.recipientId)
+      .where(sql`${table.readAt} IS NULL`),
   ],
 );

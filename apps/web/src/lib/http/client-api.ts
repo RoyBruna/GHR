@@ -37,6 +37,7 @@ export function getClientCsrfToken(): string | null {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  idempotencyKey?: string;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -51,6 +52,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (method !== 'GET' && inMemoryCsrfToken) {
     headers['X-CSRF-Token'] = inMemoryCsrfToken;
+  }
+
+  if (method !== 'GET' && options.idempotencyKey) {
+    headers['Idempotency-Key'] = options.idempotencyKey;
   }
 
   const response = await fetch(path, {

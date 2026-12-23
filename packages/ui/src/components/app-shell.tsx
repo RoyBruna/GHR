@@ -22,6 +22,7 @@ export interface AppShellProps {
   renderLink: (item: NavItem, className: string) => ReactNode;
   onLogout: () => void;
   loggingOut?: boolean;
+  topbarActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function AppShell({
   renderLink,
   onLogout,
   loggingOut = false,
+  topbarActions,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -153,6 +155,7 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-3 text-[12px] text-[#4B5563]">
+              {topbarActions}
               {clockText && (
                 <span className="font-mono tabular-nums" title={`Zona horaria: ${timezone}`}>
                   {clockText}

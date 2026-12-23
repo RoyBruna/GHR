@@ -23,3 +23,29 @@ export const shiftChangeTypeEnum = pgEnum('shift_change_type', [
   'STATUS_CHANGED',
   'DELETED',
 ]);
+
+export const requestTypeEnum = pgEnum('request_type', [
+  'SHIFT_SWAP',
+  'SHIFT_COVER',
+  'LEAVE',
+  'BIRTHDAY',
+  'AVAILABILITY',
+  'UNAVAILABILITY',
+  'PERSONAL_EVENT',
+]);
+
+export const requestStatusEnum = pgEnum('request_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+]);
+
+export const notificationTypeEnum = pgEnum('notification_type', [
+  'REQUEST_CREATED',
+  'REQUEST_STATUS_CHANGED',
+  'REPORT_FOLLOW_UP',
+  'SHIFT_ASSIGNED',
+  'SHIFT_CHANGED',
+  'ROSTER_CONFLICT',
+]);

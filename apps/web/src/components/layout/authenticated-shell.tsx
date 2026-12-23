@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { apiRequest, setClientCsrfToken } from '@/lib/http/client-api';
+import { NotificationBell } from './notification-bell';
 
 interface AuthenticatedShellProps {
   csrfToken: string;
@@ -44,7 +45,7 @@ export function AuthenticatedShell({
     const items: NavItem[] = [
       { href: '/dashboard', label: 'Panel principal' },
       { href: '/roster', label: 'Roster y turnos' },
-      { href: '/requests', label: 'Solicitudes', badge: 'F3', disabled: true },
+      { href: '/requests', label: 'Solicitudes' },
       { href: '/reports', label: 'Reportes de turno', badge: 'F4', disabled: true },
     ];
 
@@ -84,6 +85,7 @@ export function AuthenticatedShell({
       activePath={pathname}
       navItems={navItems}
       loggingOut={loggingOut}
+      topbarActions={<NotificationBell timezone={timezone} />}
       onLogout={() => {
         void handleLogout();
       }}

@@ -1,5 +1,6 @@
 import {
   mapHydratedShiftToDto,
+  requestsRepository,
   settingsRepository,
   shiftsRepository,
   usersRepository,
@@ -251,6 +252,12 @@ export async function previewShiftConflictsUseCase(
         shiftDateOnly(input.workDate, -14),
         shiftDateOnly(input.workDate, 14),
       );
+      const unavailabilityMap = await requestsRepository.listApprovedUnavailabilityForEmployees(
+        tx,
+        [input.employeeId],
+        input.workDate,
+        input.workDate,
+      );
 
       const report = detectRosterConflicts(
         {
@@ -268,6 +275,7 @@ export async function previewShiftConflictsUseCase(
           endsAt: s.endsAt,
         })),
         getRulesFromSettings(settings),
+        unavailabilityMap.get(input.employeeId) ?? [],
       );
 
       return {
@@ -330,6 +338,12 @@ export async function createShiftUseCase(
         shiftDateOnly(input.workDate, -14),
         shiftDateOnly(input.workDate, 14),
       );
+      const unavailabilityMap = await requestsRepository.listApprovedUnavailabilityForEmployees(
+        tx,
+        [input.employeeId],
+        input.workDate,
+        input.workDate,
+      );
 
       const report = detectRosterConflicts(
         {
@@ -346,6 +360,7 @@ export async function createShiftUseCase(
           endsAt: s.endsAt,
         })),
         getRulesFromSettings(settings),
+        unavailabilityMap.get(input.employeeId) ?? [],
       );
 
       assertConflictPolicy(report, input.overrideWarnings);
@@ -461,6 +476,12 @@ export async function updateShiftUseCase(
         shiftDateOnly(nextWorkDate, -14),
         shiftDateOnly(nextWorkDate, 14),
       );
+      const unavailabilityMap = await requestsRepository.listApprovedUnavailabilityForEmployees(
+        tx,
+        [nextEmployeeId],
+        nextWorkDate,
+        nextWorkDate,
+      );
 
       const report = detectRosterConflicts(
         {
@@ -478,6 +499,7 @@ export async function updateShiftUseCase(
           endsAt: s.endsAt,
         })),
         getRulesFromSettings(settings),
+        unavailabilityMap.get(nextEmployeeId) ?? [],
       );
 
       assertConflictPolicy(report, input.overrideWarnings);
@@ -627,6 +649,12 @@ export async function duplicateRosterWeekUseCase(
         shiftDateOnly(input.targetWeekStart, -14),
         shiftDateOnly(targetEnd, 14),
       );
+      const unavailabilityMap = await requestsRepository.listApprovedUnavailabilityForEmployees(
+        tx,
+        employeeIds,
+        input.targetWeekStart,
+        targetEnd,
+      );
 
       const rules = getRulesFromSettings(settings);
       const simulatedPool: ShiftIntervalInput[] = existingWindow.map((s) => ({
@@ -669,7 +697,12 @@ export async function duplicateRosterWeekUseCase(
           endsAt: interval.endsAt,
         };
 
-        const report = detectRosterConflicts(candidate, simulatedPool, rules);
+        const report = detectRosterConflicts(
+          candidate,
+          simulatedPool,
+          rules,
+          unavailabilityMap.get(src.employee.id) ?? [],
+        );
         allConflicts.push(...report.conflicts);
         simulatedPool.push(candidate);
 

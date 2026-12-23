@@ -15,6 +15,13 @@
       "when": 1742100000000,
       "tag": "0001_phase2_roster",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1742200000000,
+      "tag": "0002_phase3_requests_notifications",
+      "breakpoints": true
     }
   ]
 }
