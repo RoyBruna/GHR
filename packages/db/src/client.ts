@@ -1,9 +1,8 @@
-import { neonConfig, Pool as NeonPool } from '@neondatabase/serverless';
+import { Pool as NeonPool } from '@neondatabase/serverless';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import ws from 'ws';
 import * as schema from './schema/index';
 
 export type GhrSchema = typeof schema;
@@ -16,6 +15,12 @@ export interface DatabaseHandle {
   close: () => Promise<void>;
 }
 
+const POOL_CONFIG = {
+  max: 10,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+} as const;
+
 function isNeonUrl(connectionString: string): boolean {
   try {
     const parsed = new URL(connectionString);
@@ -27,9 +32,12 @@ function isNeonUrl(connectionString: string): boolean {
 
 export function createDatabase(connectionString: string): DatabaseHandle {
   if (isNeonUrl(connectionString)) {
-    // WebSocket pool is required so SET LOCAL RLS variables remain scoped inside a single transaction.
-    neonConfig.webSocketConstructor = ws;
-    const pool = new NeonPool({ connectionString });
+    // Rely on runtime native WebSocket (Node >= 22 / Edge) instead of bundling `ws`,
+    // which triggers Webpack optional-addon failures (`bufferUtil.mask is not a function`).
+    const pool = new NeonPool({ connectionString, ...POOL_CONFIG });
+    pool.on('error', (err: Error) => {
+      console.error('[ghr/db] Idle Neon pool client error:', err.message);
+    });
     const db = drizzleNeon(pool, { schema }) as unknown as GhrDatabase;
     return {
       db,
@@ -37,7 +45,10 @@ export function createDatabase(connectionString: string): DatabaseHandle {
     };
   }
 
-  const pool = new pg.Pool({ connectionString });
+  const pool = new pg.Pool({ connectionString, ...POOL_CONFIG });
+  pool.on('error', (err: Error) => {
+    console.error('[ghr/db] Idle Postgres pool client error:', err.message);
+  });
   const db = drizzlePg(pool, { schema }) as unknown as GhrDatabase;
   return {
     db,

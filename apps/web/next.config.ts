@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@ghr/ui', '@ghr/shared'],
-  serverExternalPackages: ['@node-rs/argon2', 'sharp', 'pino', 'pg', 'ws'],
+  serverExternalPackages: ['@node-rs/argon2', 'sharp', 'pino', 'pg', '@neondatabase/serverless'],
   webpack: (config: { externals?: unknown }, { isServer }: { isServer: boolean }) => {
     if (isServer) {
       const existingExternals: unknown[] = Array.isArray(config.externals)
@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
         : config.externals !== undefined
           ? [config.externals]
           : [];
-      config.externals = [...existingExternals, '@node-rs/argon2', 'sharp'];
+      config.externals = [...existingExternals, '@node-rs/argon2', 'sharp', 'pg-native'];
     }
     return config;
   },

@@ -1,12 +1,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { neonConfig, Pool as NeonPool } from '@neondatabase/serverless';
+import { Pool as NeonPool } from '@neondatabase/serverless';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
 import { migrate as migrateNeon } from 'drizzle-orm/neon-serverless/migrator';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import ws from 'ws';
 import { loadRootEnv } from './load-env';
 
 loadRootEnv();
@@ -24,8 +23,10 @@ async function main(): Promise<void> {
   const isNeon = parsed.hostname.endsWith('.neon.tech') || parsed.hostname.includes('neon');
 
   if (isNeon) {
-    neonConfig.webSocketConstructor = ws;
     const pool = new NeonPool({ connectionString: url });
+    pool.on('error', (err: Error) => {
+      console.error('[ghr/db] Idle pool error during migration:', err.message);
+    });
     try {
       const db = drizzleNeon(pool);
       await migrateNeon(db, { migrationsFolder });
@@ -34,6 +35,9 @@ async function main(): Promise<void> {
     }
   } else {
     const pool = new pg.Pool({ connectionString: url });
+    pool.on('error', (err: Error) => {
+      console.error('[ghr/db] Idle pool error during migration:', err.message);
+    });
     try {
       const db = drizzlePg(pool);
       await migratePg(db, { migrationsFolder });
