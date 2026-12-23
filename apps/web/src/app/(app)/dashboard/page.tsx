@@ -62,7 +62,7 @@ export default async function DashboardPage() {
     {
       module: 'Reportes de fin de turno, checklists y adjuntos R2',
       phase: 'Fase 4',
-      active: false,
+      active: true,
     },
     { module: 'Habitaciones, huéspedes, reservas y ocupación', phase: 'Fase 5', active: false },
     {
@@ -95,6 +95,12 @@ export default async function DashboardPage() {
             className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
           >
             Solicitudes
+          </Link>
+          <Link
+            href="/reports"
+            className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
+          >
+            Reportes
           </Link>
           {session.actor.role === 'OWNER' && (
             <>

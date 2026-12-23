@@ -5,6 +5,9 @@ import { withSystemContext } from '../context';
 import { auditRepository } from '../repositories/audit.repository';
 import { settingsRepository } from '../repositories/settings.repository';
 import { usersRepository } from '../repositories/users.repository';
+import { loadRootEnv } from './load-env';
+
+loadRootEnv();
 
 const DEFAULT_AREAS = [
   { code: 'RECEPTION', name: 'Recepción', colorHex: '#1E3A5F', isFrontDesk: true, displayOrder: 1 },

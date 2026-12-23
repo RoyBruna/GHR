@@ -1,7 +1,9 @@
 export * from './audit';
 export * from './logger';
+export * from './security/image-sanitizer';
 export * from './security/password';
 export * from './security/rate-limiter';
+export * from './security/storage';
 export * from './security/tokens';
 export * from './types';
 export * from './use-cases/auth/invitations.use-case';
@@ -9,6 +11,7 @@ export * from './use-cases/auth/login.use-case';
 export * from './use-cases/auth/password-reset.use-case';
 export * from './use-cases/auth/session.use-case';
 export * from './use-cases/notifications/notifications.use-case';
+export * from './use-cases/reports/reports.use-case';
 export * from './use-cases/requests/requests.use-case';
 export * from './use-cases/roster/roster-export.use-case';
 export * from './use-cases/roster/roster.use-case';

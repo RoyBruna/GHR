@@ -91,3 +91,45 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return payload as T;
 }
+
+export async function apiUploadFile<T>(path: string, formData: FormData): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+  if (inMemoryCsrfToken) {
+    headers['X-CSRF-Token'] = inMemoryCsrfToken;
+  }
+
+  const response = await fetch(path, {
+    method: 'POST',
+    headers,
+    credentials: 'same-origin',
+    body: formData,
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | {
+        error?: {
+          code: ErrorCode;
+          message: string;
+          details?: ErrorDetails;
+          requestId?: string;
+        };
+      }
+    | T
+    | null;
+
+  if (!response.ok) {
+    const err =
+      payload && typeof payload === 'object' && 'error' in payload ? payload.error : undefined;
+    throw new ClientApiError(
+      err?.code ?? 'INTERNAL_ERROR',
+      err?.message ?? 'Error al subir el archivo adjunto.',
+      response.status,
+      err?.details,
+      err?.requestId,
+    );
+  }
+
+  return payload as T;
+}

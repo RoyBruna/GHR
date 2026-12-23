@@ -8,7 +8,8 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "sharp"
     ],
     "overrides": {
       "postcss": ">=8.5.18"

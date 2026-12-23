@@ -1,4 +1,11 @@
-import { type CoreDeps, createRateLimiter } from '@ghr/core';
+import path from 'node:path';
+import {
+  type CoreDeps,
+  createRateLimiter,
+  LocalSignedStorageProvider,
+  S3R2StorageProvider,
+  type StorageProvider,
+} from '@ghr/core';
 import { createDatabase, type DatabaseHandle } from '@ghr/db';
 import { getServerEnv } from './env';
 
@@ -8,6 +15,23 @@ interface RuntimeSingleton {
 }
 
 const globalForRuntime = globalThis as unknown as { __ghrRuntime?: RuntimeSingleton };
+
+function resolveStorageProvider(env: ReturnType<typeof getServerEnv>): StorageProvider {
+  if (env.R2_ENDPOINT && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME) {
+    return new S3R2StorageProvider({
+      endpoint: env.R2_ENDPOINT,
+      accessKeyId: env.R2_ACCESS_KEY_ID,
+      secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      bucketName: env.R2_BUCKET_NAME,
+    });
+  }
+
+  const localDir =
+    env.LOCAL_STORAGE_DIR && env.LOCAL_STORAGE_DIR.length > 0
+      ? path.resolve(process.cwd(), env.LOCAL_STORAGE_DIR)
+      : path.resolve(process.cwd(), '.ghr-local-storage');
+  return new LocalSignedStorageProvider(localDir, env.AUTH_CSRF_SECRET);
+}
 
 export function getCoreDeps(): CoreDeps {
   if (globalForRuntime.__ghrRuntime) {
@@ -33,6 +57,7 @@ export function getCoreDeps(): CoreDeps {
   const deps: CoreDeps = {
     db: dbHandle.db,
     rateLimiter,
+    storage: resolveStorageProvider(env),
   };
 
   globalForRuntime.__ghrRuntime = { dbHandle, deps };

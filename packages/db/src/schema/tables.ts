@@ -390,3 +390,145 @@ export const notifications = pgTable(
       .where(sql`${table.readAt} IS NULL`),
   ],
 );
+
+export interface ChecklistSnapshotItemJson {
+  itemId: string;
+  label: string;
+  isRequired: boolean;
+  checked: boolean;
+  note: string | null;
+}
+
+export const checklistTemplates = pgTable(
+  'checklist_templates',
+  {
+    id: uuid('id').primaryKey(),
+    areaId: uuid('area_id')
+      .notNull()
+      .references(() => workAreas.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    description: text('description'),
+    isActive: boolean('is_active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('checklist_templates_active_area_uidx')
+      .on(table.areaId)
+      .where(sql`${table.isActive} = true AND ${table.deletedAt} IS NULL`),
+    index('checklist_templates_area_idx').on(table.areaId, table.isActive),
+  ],
+);
+
+export const checklistTemplateItems = pgTable(
+  'checklist_template_items',
+  {
+    id: uuid('id').primaryKey(),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => checklistTemplates.id, { onDelete: 'cascade' }),
+    label: varchar('label', { length: 200 }).notNull(),
+    isRequired: boolean('is_required').notNull().default(true),
+    sortOrder: smallint('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('checklist_template_items_tpl_order_idx').on(table.templateId, table.sortOrder),
+    check('checklist_template_items_sort_check', sql`${table.sortOrder} >= 0`),
+  ],
+);
+
+export const shiftReports = pgTable(
+  'shift_reports',
+  {
+    id: uuid('id').primaryKey(),
+    shiftId: uuid('shift_id')
+      .notNull()
+      .references(() => shifts.id, { onDelete: 'restrict' }),
+    employeeId: uuid('employee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    areaId: uuid('area_id')
+      .notNull()
+      .references(() => workAreas.id, { onDelete: 'restrict' }),
+    templateId: uuid('template_id').references(() => checklistTemplates.id, {
+      onDelete: 'set null',
+    }),
+    checklistSnapshot: jsonb('checklist_snapshot')
+      .$type<ChecklistSnapshotItemJson[]>()
+      .notNull()
+      .default([]),
+    summary: text('summary').notNull(),
+    observations: text('observations'),
+    requiresFollowUp: boolean('requires_follow_up').notNull().default(false),
+    followUpResolvedAt: timestamp('follow_up_resolved_at', { withTimezone: true }),
+    followUpResolvedBy: uuid('follow_up_resolved_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    followUpResolutionNote: text('follow_up_resolution_note'),
+    isAmended: boolean('is_amended').notNull().default(false),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('shift_reports_shift_uidx').on(table.shiftId),
+    index('shift_reports_submitted_at_idx').on(table.submittedAt),
+    index('shift_reports_area_submitted_idx').on(table.areaId, table.submittedAt),
+    index('shift_reports_employee_submitted_idx').on(table.employeeId, table.submittedAt),
+    index('shift_reports_open_follow_up_idx')
+      .on(table.requiresFollowUp)
+      .where(sql`${table.requiresFollowUp} = true AND ${table.followUpResolvedAt} IS NULL`),
+  ],
+);
+
+export const shiftReportAmendments = pgTable(
+  'shift_report_amendments',
+  {
+    id: uuid('id').primaryKey(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => shiftReports.id, { onDelete: 'restrict' }),
+    amendedBy: uuid('amended_by').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason').notNull(),
+    changes: jsonb('changes').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('shift_report_amendments_report_idx').on(table.reportId, table.createdAt),
+    check('shift_report_amendments_reason_check', sql`length(trim(${table.reason})) >= 10`),
+  ],
+);
+
+export const shiftReportAttachments = pgTable(
+  'shift_report_attachments',
+  {
+    id: uuid('id').primaryKey(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => shiftReports.id, { onDelete: 'restrict' }),
+    storageKey: varchar('storage_key', { length: 512 }).notNull(),
+    originalFilename: varchar('original_filename', { length: 255 }).notNull(),
+    mimeType: varchar('mime_type', { length: 64 }).notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256Hash: char('sha256_hash', { length: 64 }).notNull(),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('shift_report_attachments_storage_key_uidx').on(table.storageKey),
+    index('shift_report_attachments_report_idx').on(table.reportId),
+    check(
+      'shift_report_attachments_size_check',
+      sql`${table.sizeBytes} > 0 AND ${table.sizeBytes} <= 4194304`,
+    ),
+    check(
+      'shift_report_attachments_mime_check',
+      sql`${table.mimeType} IN ('image/jpeg', 'image/png', 'image/webp')`,
+    ),
+  ],
+);

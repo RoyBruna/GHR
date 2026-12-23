@@ -2,9 +2,14 @@ import { relations } from 'drizzle-orm';
 import {
   auditLog,
   authTokens,
+  checklistTemplateItems,
+  checklistTemplates,
   notifications,
   sessions,
   shiftHistory,
+  shiftReportAmendments,
+  shiftReportAttachments,
+  shiftReports,
   shiftRequests,
   shifts,
   userAreaAssignments,
@@ -114,5 +119,55 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
   recipient: one(users, {
     fields: [notifications.recipientId],
     references: [users.id],
+  }),
+}));
+
+export const checklistTemplatesRelations = relations(checklistTemplates, ({ one, many }) => ({
+  area: one(workAreas, {
+    fields: [checklistTemplates.areaId],
+    references: [workAreas.id],
+  }),
+  items: many(checklistTemplateItems),
+}));
+
+export const checklistTemplateItemsRelations = relations(checklistTemplateItems, ({ one }) => ({
+  template: one(checklistTemplates, {
+    fields: [checklistTemplateItems.templateId],
+    references: [checklistTemplates.id],
+  }),
+}));
+
+export const shiftReportsRelations = relations(shiftReports, ({ one, many }) => ({
+  shift: one(shifts, {
+    fields: [shiftReports.shiftId],
+    references: [shifts.id],
+  }),
+  employee: one(users, {
+    fields: [shiftReports.employeeId],
+    references: [users.id],
+  }),
+  area: one(workAreas, {
+    fields: [shiftReports.areaId],
+    references: [workAreas.id],
+  }),
+  template: one(checklistTemplates, {
+    fields: [shiftReports.templateId],
+    references: [checklistTemplates.id],
+  }),
+  attachments: many(shiftReportAttachments),
+  amendments: many(shiftReportAmendments),
+}));
+
+export const shiftReportAttachmentsRelations = relations(shiftReportAttachments, ({ one }) => ({
+  report: one(shiftReports, {
+    fields: [shiftReportAttachments.reportId],
+    references: [shiftReports.id],
+  }),
+}));
+
+export const shiftReportAmendmentsRelations = relations(shiftReportAmendments, ({ one }) => ({
+  report: one(shiftReports, {
+    fields: [shiftReportAmendments.reportId],
+    references: [shiftReports.id],
   }),
 }));

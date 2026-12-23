@@ -27,3 +27,6 @@ npm-debug.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local private attachment storage (dev fallback when R2 is not configured)
+.ghr-local-storage/

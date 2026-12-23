@@ -88,6 +88,8 @@ export function NotificationBell({ timezone }: NotificationBellProps) {
     setOpen(false);
     if (item.entityType === 'shift_request') {
       router.push('/requests');
+    } else if (item.entityType === 'shift_report') {
+      router.push('/reports');
     } else if (item.entityType === 'shift' || item.entityType === 'roster') {
       router.push('/roster');
     }

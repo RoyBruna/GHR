@@ -46,7 +46,7 @@ export function AuthenticatedShell({
       { href: '/dashboard', label: 'Panel principal' },
       { href: '/roster', label: 'Roster y turnos' },
       { href: '/requests', label: 'Solicitudes' },
-      { href: '/reports', label: 'Reportes de turno', badge: 'F4', disabled: true },
+      { href: '/reports', label: 'Reportes de turno' },
     ];
 
     if (userRole === 'OWNER' || userRole === 'MANAGER' || isFrontDesk) {

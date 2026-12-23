@@ -7,6 +7,9 @@ import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import ws from 'ws';
+import { loadRootEnv } from './load-env';
+
+loadRootEnv();
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = path.resolve(currentDir, '../../migrations');

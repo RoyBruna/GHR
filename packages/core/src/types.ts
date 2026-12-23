@@ -2,6 +2,7 @@ import type { GhrDatabase } from '@ghr/db';
 import type { AuthActor, ClientType } from '@ghr/shared';
 import { AppError, ERROR_CODES } from '@ghr/shared';
 import type { RateLimiter } from './security/rate-limiter';
+import type { StorageProvider } from './security/storage';
 
 export const SESSION_POLICY = {
   webIdleMs: 8 * 60 * 60 * 1000,
@@ -37,6 +38,7 @@ export interface AuthenticatedSession {
 export interface CoreDeps {
   db: GhrDatabase;
   rateLimiter: RateLimiter;
+  storage?: StorageProvider;
   enforceAppRole?: boolean;
 }
 

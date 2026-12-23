@@ -9,9 +9,13 @@ import {
 import { createDatabase } from '../client';
 import { withSystemContext } from '../context';
 import { auditRepository } from '../repositories/audit.repository';
+import { reportsRepository } from '../repositories/reports.repository';
 import { settingsRepository } from '../repositories/settings.repository';
 import { shiftsRepository } from '../repositories/shifts.repository';
 import { usersRepository } from '../repositories/users.repository';
+import { loadRootEnv } from './load-env';
+
+loadRootEnv();
 
 const DEMO_AREAS = [
   { code: 'RECEPTION', name: 'Recepción', colorHex: '#1E3A5F', isFrontDesk: true, displayOrder: 1 },
@@ -222,6 +226,69 @@ async function main(): Promise<void> {
               actorId: ownerUser.user.id,
             });
           }
+        }
+      }
+
+      const defaultChecklists = [
+        {
+          code: 'RECEPTION',
+          name: 'Cierre de turno — Recepción',
+          description: 'Verificación obligatoria al finalizar guardia de mostrador.',
+          items: [
+            { label: 'Caja cerrada y arqueada', isRequired: true, sortOrder: 0 },
+            { label: 'Check-ins y check-outs registrados', isRequired: true, sortOrder: 1 },
+            { label: 'Novedades informadas al turno entrante', isRequired: true, sortOrder: 2 },
+            { label: 'Llaves y tarjetas maestras verificadas', isRequired: false, sortOrder: 3 },
+          ],
+        },
+        {
+          code: 'HOUSEKEEPING',
+          name: 'Cierre de turno — Housekeeping',
+          description: 'Control de habitaciones y stock de amenities.',
+          items: [
+            { label: 'Habitaciones asignadas terminadas', isRequired: true, sortOrder: 0 },
+            { label: 'Insumos y blanquería repuestos', isRequired: true, sortOrder: 1 },
+            { label: 'Daños o fallas reportadas a mantenimiento', isRequired: false, sortOrder: 2 },
+          ],
+        },
+        {
+          code: 'KITCHEN',
+          name: 'Cierre de turno — Cocina',
+          description: 'Higiene, cadena de frío e inventario básico.',
+          items: [
+            { label: 'Cocina limpia y desinfectada', isRequired: true, sortOrder: 0 },
+            { label: 'Control de temperatura de heladeras', isRequired: true, sortOrder: 1 },
+            { label: 'Faltantes de insumos informados', isRequired: false, sortOrder: 2 },
+          ],
+        },
+        {
+          code: 'MAINTENANCE',
+          name: 'Cierre de turno — Mantenimiento',
+          description: 'Registro de órdenes de trabajo y seguridad.',
+          items: [
+            {
+              label: 'Órdenes prioritarias completadas o derivadas',
+              isRequired: true,
+              sortOrder: 0,
+            },
+            { label: 'Herramientas guardadas en pañol', isRequired: true, sortOrder: 1 },
+          ],
+        },
+      ];
+
+      for (const tpl of defaultChecklists) {
+        const targetAreaId = areaIds.get(tpl.code);
+        if (!targetAreaId) continue;
+        const existingTpl = await reportsRepository.findActiveChecklistTemplateByArea(
+          tx,
+          targetAreaId,
+        );
+        if (!existingTpl) {
+          await reportsRepository.replaceAreaChecklistTemplate(tx, targetAreaId, {
+            name: tpl.name,
+            description: tpl.description,
+            items: tpl.items,
+          });
         }
       }
 
