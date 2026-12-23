@@ -1,0 +1,142 @@
+import { listUsersUseCase, listWorkAreasUseCase } from '@ghr/core';
+import { KpiStrip, Panel, StatusBadge } from '@ghr/ui';
+import Link from 'next/link';
+import { requireServerSession } from '@/lib/http/server-auth';
+import { getCoreDeps } from '@/lib/runtime';
+
+export const dynamic = 'force-dynamic';
+
+export default async function DashboardPage() {
+  const { session, hotelSettings } = await requireServerSession();
+  const deps = getCoreDeps();
+
+  const areas = await listWorkAreasUseCase(deps, session, false);
+  const usersSummary =
+    session.actor.role === 'OWNER'
+      ? await listUsersUseCase(deps, session, { page: 1, pageSize: 1 })
+      : null;
+
+  const kpiItems = [
+    {
+      label: 'Capacidad máxima',
+      value: hotelSettings?.maxGuestCapacity ?? '—',
+      sublabel: `${hotelSettings?.totalRooms ?? 0} habitaciones configuradas`,
+    },
+    {
+      label: 'Áreas activas',
+      value: areas.length,
+      sublabel: 'Sectores operativos del hotel',
+    },
+    {
+      label: session.actor.role === 'OWNER' ? 'Personal registrado' : 'Rol operativo',
+      value:
+        session.actor.role === 'OWNER'
+          ? (usersSummary?.pagination.totalItems ?? 0)
+          : session.actor.role,
+      sublabel:
+        session.actor.role === 'OWNER'
+          ? 'Cuentas activas e invitadas'
+          : session.actor.isFrontDesk
+            ? 'Con acceso de mostrador'
+            : 'Acceso estándar',
+    },
+    {
+      label: 'Zona horaria',
+      value: hotelSettings?.currencyCode ?? 'ARS',
+      sublabel: hotelSettings?.timezone ?? 'America/Argentina/Buenos_Aires',
+    },
+  ];
+
+  const roadmapStatus = [
+    { module: 'Autenticación, RBAC, RLS, Usuarios y Configuración', phase: 'Fase 1', active: true },
+    {
+      module: 'Roster semanal/mensual, turnos nocturnos y conflictos',
+      phase: 'Fase 2',
+      active: false,
+    },
+    {
+      module: 'Solicitudes de cambio de turno y fechas importantes',
+      phase: 'Fase 3',
+      active: false,
+    },
+    {
+      module: 'Reportes de fin de turno, checklists y adjuntos R2',
+      phase: 'Fase 4',
+      active: false,
+    },
+    { module: 'Habitaciones, huéspedes, reservas y ocupación', phase: 'Fase 5', active: false },
+    {
+      module: 'Reportería operativa, exportaciones y visor de auditoría',
+      phase: 'Fase 6',
+      active: false,
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="text-[20px] font-semibold tracking-tight text-[#111827]">
+            Panel principal
+          </h1>
+          <p className="text-[13px] text-[#4B5563]">
+            Bienvenido, {session.fullName}. Estado operativo del establecimiento.
+          </p>
+        </div>
+        {session.actor.role === 'OWNER' && (
+          <div className="flex items-center gap-2">
+            <Link
+              href="/users"
+              className="inline-flex h-8 items-center rounded-[4px] border border-[#CED4DA] bg-white px-3 text-[12px] font-medium text-[#111827] hover:bg-[#F1F3F5]"
+            >
+              Gestionar personal
+            </Link>
+            <Link
+              href="/settings"
+              className="inline-flex h-8 items-center rounded-[4px] bg-[#1E3A5F] px-3 text-[12px] font-medium text-white hover:bg-[#162C47]"
+            >
+              Configuración hotel
+            </Link>
+          </div>
+        )}
+      </div>
+
+      <KpiStrip items={kpiItems} />
+
+      <Panel
+        title="Estado de módulos de la plataforma"
+        description="Habilitación progresiva por fase aprobada."
+        bodyClassName="p-0"
+      >
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-[#DEE2E6] bg-[#F8F9FA]">
+              <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#4B5563]">
+                Módulo
+              </th>
+              <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#4B5563]">
+                Fase
+              </th>
+              <th className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#4B5563]">
+                Estado
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E9ECEF]">
+            {roadmapStatus.map((row) => (
+              <tr key={row.phase} className="h-[38px]">
+                <td className="px-4 py-2 font-medium text-[#111827]">{row.module}</td>
+                <td className="px-4 py-2 font-mono text-[12px] text-[#4B5563]">{row.phase}</td>
+                <td className="px-4 py-2">
+                  <StatusBadge tone={row.active ? 'success' : 'neutral'}>
+                    {row.active ? 'Operativo' : 'Planificado'}
+                  </StatusBadge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </div>
+  );
+}

@@ -1,0 +1,237 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  char,
+  check,
+  index,
+  inet,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { authTokenPurposeEnum, clientTypeEnum, userRoleEnum, userStatusEnum } from './enums';
+
+export const hotelSettings = pgTable(
+  'hotel_settings',
+  {
+    id: uuid('id').primaryKey(),
+    singletonKey: boolean('singleton_key').notNull().default(true),
+    name: varchar('name', { length: 120 }).notNull(),
+    address: text('address').notNull(),
+    maxGuestCapacity: integer('max_guest_capacity').notNull(),
+    totalRooms: integer('total_rooms').notNull(),
+    timezone: varchar('timezone', { length: 64 })
+      .notNull()
+      .default('America/Argentina/Buenos_Aires'),
+    dateFormat: varchar('date_format', { length: 20 }).notNull().default('dd/MM/yyyy'),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('ARS'),
+    allowEmployeeAreaRosterView: boolean('allow_employee_area_roster_view')
+      .notNull()
+      .default(false),
+    maxWeeklyHours: smallint('max_weekly_hours').notNull().default(48),
+    minRestHoursBetweenShifts: smallint('min_rest_hours_between_shifts').notNull().default(12),
+    maxConsecutiveWorkDays: smallint('max_consecutive_work_days').notNull().default(6),
+    guestDataRetentionDays: integer('guest_data_retention_days').notNull().default(1825),
+    featureFlags: jsonb('feature_flags').$type<Record<string, boolean>>().notNull().default({}),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('hotel_settings_singleton_key_uidx').on(table.singletonKey),
+    check('hotel_settings_singleton_check', sql`${table.singletonKey} = true`),
+    check('hotel_settings_max_guest_capacity_check', sql`${table.maxGuestCapacity} > 0`),
+    check('hotel_settings_total_rooms_check', sql`${table.totalRooms} > 0`),
+  ],
+);
+
+export const workAreas = pgTable(
+  'work_areas',
+  {
+    id: uuid('id').primaryKey(),
+    code: varchar('code', { length: 32 }).notNull(),
+    name: varchar('name', { length: 80 }).notNull(),
+    colorHex: char('color_hex', { length: 7 }).notNull().default('#1E3A5F'),
+    isFrontDesk: boolean('is_front_desk').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    displayOrder: smallint('display_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('work_areas_code_uidx').on(table.code),
+    index('work_areas_active_order_idx').on(table.isActive, table.displayOrder),
+  ],
+);
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey(),
+    email: varchar('email', { length: 255 }).notNull(),
+    passwordHash: text('password_hash'),
+    fullName: varchar('full_name', { length: 120 }).notNull(),
+    phone: varchar('phone', { length: 32 }),
+    role: userRoleEnum('role').notNull(),
+    primaryAreaId: uuid('primary_area_id').references(() => workAreas.id, {
+      onDelete: 'set null',
+    }),
+    status: userStatusEnum('status').notNull().default('INVITED'),
+    failedLoginAttempts: smallint('failed_login_attempts').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
+    lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('users_email_active_uidx')
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('users_role_status_idx')
+      .on(table.role, table.status)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('users_primary_area_idx').on(table.primaryAreaId),
+    check(
+      'users_active_requires_password_check',
+      sql`${table.status} <> 'ACTIVE' OR ${table.passwordHash} IS NOT NULL`,
+    ),
+  ],
+);
+
+export const userAreaAssignments = pgTable(
+  'user_area_assignments',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    areaId: uuid('area_id')
+      .notNull()
+      .references(() => workAreas.id, { onDelete: 'cascade' }),
+    isAreaManager: boolean('is_area_manager').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.areaId] }),
+    index('user_area_assignments_area_mgr_idx').on(table.areaId, table.isAreaManager),
+  ],
+);
+
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: authTokenPurposeEnum('purpose').notNull(),
+    tokenHash: char('token_hash', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdIp: inet('created_ip'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('auth_tokens_hash_uidx').on(table.tokenHash),
+    index('auth_tokens_user_purpose_unused_idx')
+      .on(table.userId, table.purpose)
+      .where(sql`${table.usedAt} IS NULL`),
+    index('auth_tokens_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenFamilyId: uuid('token_family_id').notNull(),
+    tokenHash: char('token_hash', { length: 64 }).notNull(),
+    refreshTokenHash: char('refresh_token_hash', { length: 64 }),
+    clientType: clientTypeEnum('client_type').notNull(),
+    deviceName: varchar('device_name', { length: 120 }),
+    userAgent: text('user_agent'),
+    ipAddress: inet('ip_address'),
+    elevatedAt: timestamp('elevated_at', { withTimezone: true }),
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    idleExpiresAt: timestamp('idle_expires_at', { withTimezone: true }).notNull(),
+    absoluteExpiresAt: timestamp('absolute_expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokeReason: varchar('revoke_reason', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('sessions_token_hash_uidx').on(table.tokenHash),
+    uniqueIndex('sessions_refresh_token_hash_uidx')
+      .on(table.refreshTokenHash)
+      .where(sql`${table.refreshTokenHash} IS NOT NULL`),
+    index('sessions_user_active_idx')
+      .on(table.userId)
+      .where(sql`${table.revokedAt} IS NULL`),
+    index('sessions_family_idx').on(table.tokenFamilyId),
+    index('sessions_absolute_expires_idx').on(table.absoluteExpiresAt),
+  ],
+);
+
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorRole: userRoleEnum('actor_role'),
+    action: varchar('action', { length: 64 }).notNull(),
+    entityType: varchar('entity_type', { length: 48 }).notNull(),
+    entityId: uuid('entity_id'),
+    requestId: uuid('request_id').notNull(),
+    ipAddress: inet('ip_address'),
+    userAgent: text('user_agent'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('audit_log_created_at_idx').on(table.createdAt),
+    index('audit_log_entity_idx').on(table.entityType, table.entityId),
+    index('audit_log_actor_idx').on(table.actorId, table.createdAt),
+    index('audit_log_action_idx').on(table.action, table.createdAt),
+  ],
+);
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    actorId: uuid('actor_id').notNull(),
+    key: varchar('key', { length: 128 }).notNull(),
+    endpoint: varchar('endpoint', { length: 128 }).notNull(),
+    requestHash: char('request_hash', { length: 64 }).notNull(),
+    responseStatus: smallint('response_status').notNull(),
+    responseBody: jsonb('response_body').$type<Record<string, unknown>>().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.actorId, table.key] }),
+    index('idempotency_keys_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+export const rateLimitBuckets = pgTable(
+  'rate_limit_buckets',
+  {
+    bucketKey: varchar('bucket_key', { length: 255 }).primaryKey(),
+    hits: integer('hits').notNull().default(0),
+    resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('rate_limit_buckets_reset_at_idx').on(table.resetAt)],
+);

@@ -1,0 +1,38 @@
+{
+  "name": "@ghr/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --exclude **/*.integration.test.ts",
+    "test:integration": "vitest run integration.test.ts",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@ghr/db": "workspace:*",
+    "@ghr/shared": "workspace:*",
+    "@node-rs/argon2": "^2.0.2",
+    "@upstash/ratelimit": "^2.0.5",
+    "@upstash/redis": "^1.34.5",
+    "pino": "^9.6.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@ghr/config": "workspace:*",
+    "@types/node": "^22.13.10",
+    "drizzle-orm": "^0.45.2",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.2"
+  }
+}
