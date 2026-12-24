@@ -4,12 +4,16 @@ import {
   generateUuidV7,
   getIsoWeekRange,
   getTodayDateOnlyInTimeZone,
+  shiftDateOnly,
   validatePasswordPolicy,
 } from '@ghr/shared';
 import { createDatabase } from '../client';
 import { withSystemContext } from '../context';
 import { auditRepository } from '../repositories/audit.repository';
+import { guestsRepository } from '../repositories/guests.repository';
 import { reportsRepository } from '../repositories/reports.repository';
+import { reservationsRepository } from '../repositories/reservations.repository';
+import { roomsRepository } from '../repositories/rooms.repository';
 import { settingsRepository } from '../repositories/settings.repository';
 import { shiftsRepository } from '../repositories/shifts.repository';
 import { usersRepository } from '../repositories/users.repository';
@@ -98,7 +102,7 @@ async function main(): Promise<void> {
       const demoUsers = [
         {
           email: 'owner@ghr.local',
-          fullName: 'Martín Herrera',
+          fullName: 'Roy Bruna',
           phone: '+54 11 4000-0001',
           role: 'OWNER' as const,
           primaryAreaCode: 'ADMIN',
@@ -288,6 +292,303 @@ async function main(): Promise<void> {
             name: tpl.name,
             description: tpl.description,
             items: tpl.items,
+          });
+        }
+      }
+
+      const existingRoomsCount = await roomsRepository.countActive(tx);
+      if (existingRoomsCount === 0 && ownerUser) {
+        const roomDefs = [
+          {
+            roomNumber: '101',
+            floorOrWing: 'Piso 1',
+            roomType: 'DOUBLE' as const,
+            maxCapacity: 2,
+            status: 'OCCUPIED' as const,
+          },
+          {
+            roomNumber: '102',
+            floorOrWing: 'Piso 1',
+            roomType: 'TWIN' as const,
+            maxCapacity: 2,
+            status: 'RESERVED' as const,
+          },
+          {
+            roomNumber: '103',
+            floorOrWing: 'Piso 1',
+            roomType: 'SINGLE' as const,
+            maxCapacity: 1,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '104',
+            floorOrWing: 'Piso 1',
+            roomType: 'DOUBLE' as const,
+            maxCapacity: 2,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '201',
+            floorOrWing: 'Piso 2',
+            roomType: 'TRIPLE' as const,
+            maxCapacity: 3,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '202',
+            floorOrWing: 'Piso 2',
+            roomType: 'DOUBLE' as const,
+            maxCapacity: 2,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '203',
+            floorOrWing: 'Piso 2',
+            roomType: 'TWIN' as const,
+            maxCapacity: 2,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '204',
+            floorOrWing: 'Piso 2',
+            roomType: 'SINGLE' as const,
+            maxCapacity: 1,
+            status: 'MAINTENANCE' as const,
+            notes: 'Revisión de aire acondicionado',
+          },
+          {
+            roomNumber: '301',
+            floorOrWing: 'Piso 3',
+            roomType: 'SUITE' as const,
+            maxCapacity: 3,
+            status: 'OCCUPIED' as const,
+          },
+          {
+            roomNumber: '302',
+            floorOrWing: 'Piso 3',
+            roomType: 'SUITE' as const,
+            maxCapacity: 2,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '303',
+            floorOrWing: 'Piso 3',
+            roomType: 'FAMILY' as const,
+            maxCapacity: 4,
+            status: 'AVAILABLE' as const,
+          },
+          {
+            roomNumber: '304',
+            floorOrWing: 'Piso 3',
+            roomType: 'FAMILY' as const,
+            maxCapacity: 4,
+            status: 'AVAILABLE' as const,
+          },
+        ];
+
+        const roomByNumber = new Map<string, string>();
+        for (const r of roomDefs) {
+          const created = await roomsRepository.create(tx, r);
+          roomByNumber.set(r.roomNumber, created.id);
+        }
+
+        const guestDefs = [
+          {
+            fullName: 'Diego Alvarez',
+            documentType: 'DNI' as const,
+            documentNumber: '32456789',
+            nationality: 'AR',
+            email: 'diego.alvarez@example.test',
+            phone: '+54 9 11 5555-1001',
+          },
+          {
+            fullName: 'Camila Rocha',
+            documentType: 'PASSPORT' as const,
+            documentNumber: 'UY884120',
+            nationality: 'UY',
+            email: 'camila.rocha@example.test',
+            phone: '+598 99 555 102',
+          },
+          {
+            fullName: 'Matías Soto',
+            documentType: 'PASSPORT' as const,
+            documentNumber: 'CL772019',
+            nationality: 'CL',
+            email: 'matias.soto@example.test',
+            phone: '+56 9 5555 1030',
+          },
+          {
+            fullName: 'Fernanda Lima',
+            documentType: 'PASSPORT' as const,
+            documentNumber: 'BR554901',
+            nationality: 'BR',
+            email: 'fernanda.lima@example.test',
+            phone: '+55 11 95555-1040',
+          },
+          {
+            fullName: 'Javier Ortega',
+            documentType: 'PASSPORT' as const,
+            documentNumber: 'ES441928',
+            nationality: 'ES',
+            email: 'javier.ortega@example.test',
+            phone: '+34 600 555 105',
+          },
+          {
+            fullName: 'Hannah Brooks',
+            documentType: 'PASSPORT' as const,
+            documentNumber: 'US991024',
+            nationality: 'US',
+            email: 'hannah.brooks@example.test',
+            phone: '+1 305 555 0106',
+          },
+        ];
+
+        const createdGuests: string[] = [];
+        for (const g of guestDefs) {
+          const created = await guestsRepository.create(tx, g);
+          createdGuests.push(created.id);
+        }
+
+        const tz = 'America/Argentina/Buenos_Aires';
+        const today = getTodayDateOnlyInTimeZone(tz);
+        const yesterday = shiftDateOnly(today, -1);
+        const inTwoDays = shiftDateOnly(today, 2);
+        const inThreeDays = shiftDateOnly(today, 3);
+        const inFiveDays = shiftDateOnly(today, 5);
+        const now = new Date();
+
+        const r101 = roomByNumber.get('101');
+        const r102 = roomByNumber.get('102');
+        const r201 = roomByNumber.get('201');
+        const r301 = roomByNumber.get('301');
+        const r303 = roomByNumber.get('303');
+        const [g0, g1, g2, g3, g4] = createdGuests;
+
+        if (r101 && r102 && r201 && r301 && r303 && g0 && g1 && g2 && g3 && g4) {
+          const res1 = await reservationsRepository.create(tx, {
+            guestId: g0,
+            roomId: r101,
+            checkInDate: yesterday,
+            checkOutDate: inTwoDays,
+            guestsCount: 2,
+            paymentMethod: 'TRANSFER',
+            paymentStatus: 'PENDING',
+            totalAmountCents: 24_000_000,
+            paidAmountCents: 0,
+            currencyCode: 'ARS',
+            createdBy: ownerUser.user.id,
+          });
+          await reservationsRepository.transitionStatus(tx, res1.id, {
+            status: 'CHECKED_IN',
+            expectedVersion: res1.version,
+            actualCheckInAt: now,
+          });
+          await reservationsRepository.recordPayment(tx, {
+            reservationId: res1.id,
+            amountCents: 24_000_000,
+            currencyCode: 'ARS',
+            paymentMethod: 'TRANSFER',
+            reference: 'TRF-DEMO-001',
+            recordedBy: ownerUser.user.id,
+            receivedAt: now,
+          });
+
+          const res2 = await reservationsRepository.create(tx, {
+            guestId: g1,
+            roomId: r301,
+            checkInDate: today,
+            checkOutDate: inThreeDays,
+            guestsCount: 2,
+            paymentMethod: 'CREDIT',
+            paymentStatus: 'PENDING',
+            totalAmountCents: 36_000_000,
+            paidAmountCents: 0,
+            currencyCode: 'ARS',
+            createdBy: ownerUser.user.id,
+          });
+          await reservationsRepository.transitionStatus(tx, res2.id, {
+            status: 'CHECKED_IN',
+            expectedVersion: res2.version,
+            actualCheckInAt: now,
+          });
+          await reservationsRepository.recordPayment(tx, {
+            reservationId: res2.id,
+            amountCents: 18_000_000,
+            currencyCode: 'ARS',
+            paymentMethod: 'CREDIT',
+            reference: 'AUTH-4412',
+            recordedBy: ownerUser.user.id,
+            receivedAt: now,
+          });
+
+          await reservationsRepository.create(tx, {
+            guestId: g2,
+            roomId: r102,
+            checkInDate: today,
+            checkOutDate: inTwoDays,
+            guestsCount: 1,
+            paymentMethod: 'DEBIT',
+            paymentStatus: 'PENDING',
+            totalAmountCents: 16_000_000,
+            paidAmountCents: 0,
+            currencyCode: 'ARS',
+            createdBy: ownerUser.user.id,
+          });
+
+          const res4 = await reservationsRepository.create(tx, {
+            guestId: g3,
+            roomId: r303,
+            checkInDate: inTwoDays,
+            checkOutDate: inFiveDays,
+            guestsCount: 4,
+            paymentMethod: 'TRANSFER',
+            paymentStatus: 'PENDING',
+            totalAmountCents: 45_000_000,
+            paidAmountCents: 0,
+            currencyCode: 'ARS',
+            createdBy: ownerUser.user.id,
+          });
+          await reservationsRepository.recordPayment(tx, {
+            reservationId: res4.id,
+            amountCents: 15_000_000,
+            currencyCode: 'ARS',
+            paymentMethod: 'TRANSFER',
+            reference: 'SENIA-9921',
+            recordedBy: ownerUser.user.id,
+            receivedAt: new Date(now.getTime() - 86_400_000),
+          });
+
+          const res5 = await reservationsRepository.create(tx, {
+            guestId: g4,
+            roomId: r201,
+            checkInDate: shiftDateOnly(today, -3),
+            checkOutDate: yesterday,
+            guestsCount: 2,
+            paymentMethod: 'CASH',
+            paymentStatus: 'PENDING',
+            totalAmountCents: 20_000_000,
+            paidAmountCents: 0,
+            currencyCode: 'ARS',
+            createdBy: ownerUser.user.id,
+          });
+          await reservationsRepository.transitionStatus(tx, res5.id, {
+            status: 'CHECKED_IN',
+            expectedVersion: res5.version,
+            actualCheckInAt: new Date(now.getTime() - 3 * 86_400_000),
+          });
+          await reservationsRepository.transitionStatus(tx, res5.id, {
+            status: 'CHECKED_OUT',
+            expectedVersion: res5.version + 1,
+            actualCheckOutAt: new Date(now.getTime() - 86_400_000),
+          });
+          await reservationsRepository.recordPayment(tx, {
+            reservationId: res5.id,
+            amountCents: 20_000_000,
+            currencyCode: 'ARS',
+            paymentMethod: 'CASH',
+            reference: 'CAJA-YEST-01',
+            recordedBy: ownerUser.user.id,
+            receivedAt: new Date(now.getTime() - 86_400_000),
           });
         }
       }

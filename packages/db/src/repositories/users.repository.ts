@@ -68,13 +68,11 @@ async function hydrateUsers(
   }
 
   const userIds = rows.map((r) => r.id);
-  const allAreas = await db.select().from(workAreas);
+  const [allAreas, assignmentRows] = await Promise.all([
+    db.select().from(workAreas),
+    db.select().from(userAreaAssignments).where(inArray(userAreaAssignments.userId, userIds)),
+  ]);
   const areaMap = new Map(allAreas.map((a) => [a.id, a]));
-
-  const assignmentRows = await db
-    .select()
-    .from(userAreaAssignments)
-    .where(inArray(userAreaAssignments.userId, userIds));
 
   const assignmentsByUser = new Map<string, UserWithAreas['assignments']>();
   for (const row of assignmentRows) {

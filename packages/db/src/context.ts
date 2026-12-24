@@ -20,14 +20,14 @@ export async function withAuthContext<T>(
     if (options?.enforceAppRole) {
       await tx.execute(sql`SET LOCAL ROLE ghr_app_role`);
     }
-    await tx.execute(sql`SELECT set_config('app.bypass_rls', 'off', true)`);
-    await tx.execute(sql`SELECT set_config('app.user_id', ${actor.userId}, true)`);
-    await tx.execute(sql`SELECT set_config('app.user_role', ${actor.role}, true)`);
     await tx.execute(
-      sql`SELECT set_config('app.managed_area_ids', ${actor.managedAreaIds.join(',')}, true)`,
-    );
-    await tx.execute(
-      sql`SELECT set_config('app.assigned_area_ids', ${assignedAreas.join(',')}, true)`,
+      sql`SELECT
+        set_config('app.bypass_rls', 'off', true),
+        set_config('app.user_id', ${actor.userId}, true),
+        set_config('app.user_role', ${actor.role}, true),
+        set_config('app.is_front_desk', ${actor.isFrontDesk ? 'on' : 'off'}, true),
+        set_config('app.managed_area_ids', ${actor.managedAreaIds.join(',')}, true),
+        set_config('app.assigned_area_ids', ${assignedAreas.join(',')}, true)`,
     );
     return fn(tx);
   });
@@ -43,11 +43,15 @@ export async function withSystemContext<T>(
     if (options?.enforceAppRole) {
       await tx.execute(sql`SET LOCAL ROLE ghr_app_role`);
     }
-    await tx.execute(sql`SELECT set_config('app.bypass_rls', 'on', true)`);
-    await tx.execute(sql`SELECT set_config('app.user_id', '', true)`);
-    await tx.execute(sql`SELECT set_config('app.user_role', '', true)`);
-    await tx.execute(sql`SELECT set_config('app.managed_area_ids', '', true)`);
-    await tx.execute(sql`SELECT set_config('app.assigned_area_ids', '', true)`);
+    await tx.execute(
+      sql`SELECT
+        set_config('app.bypass_rls', 'on', true),
+        set_config('app.user_id', '', true),
+        set_config('app.user_role', '', true),
+        set_config('app.is_front_desk', 'off', true),
+        set_config('app.managed_area_ids', '', true),
+        set_config('app.assigned_area_ids', '', true)`,
+    );
     return fn(tx);
   });
 }

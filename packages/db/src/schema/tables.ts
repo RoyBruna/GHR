@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   char,
   check,
@@ -20,9 +21,15 @@ import {
 import {
   authTokenPurposeEnum,
   clientTypeEnum,
+  documentTypeEnum,
   notificationTypeEnum,
+  paymentMethodEnum,
+  paymentStatusEnum,
   requestStatusEnum,
   requestTypeEnum,
+  reservationStatusEnum,
+  roomStatusEnum,
+  roomTypeEnum,
   shiftChangeTypeEnum,
   shiftStatusEnum,
   userRoleEnum,
@@ -530,5 +537,131 @@ export const shiftReportAttachments = pgTable(
       'shift_report_attachments_mime_check',
       sql`${table.mimeType} IN ('image/jpeg', 'image/png', 'image/webp')`,
     ),
+  ],
+);
+
+export const rooms = pgTable(
+  'rooms',
+  {
+    id: uuid('id').primaryKey(),
+    roomNumber: varchar('room_number', { length: 16 }).notNull(),
+    floorOrWing: varchar('floor_or_wing', { length: 32 }).notNull(),
+    roomType: roomTypeEnum('room_type').notNull(),
+    maxCapacity: smallint('max_capacity').notNull(),
+    status: roomStatusEnum('status').notNull().default('AVAILABLE'),
+    notes: text('notes'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('rooms_room_number_active_uidx')
+      .on(table.roomNumber)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('rooms_status_active_idx')
+      .on(table.status)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('rooms_floor_or_wing_idx').on(table.floorOrWing),
+    check('rooms_max_capacity_check', sql`${table.maxCapacity} BETWEEN 1 AND 12`),
+  ],
+);
+
+export const guests = pgTable(
+  'guests',
+  {
+    id: uuid('id').primaryKey(),
+    fullName: varchar('full_name', { length: 160 }).notNull(),
+    documentType: documentTypeEnum('document_type').notNull(),
+    documentNumber: varchar('document_number', { length: 64 }).notNull(),
+    documentHash: char('document_hash', { length: 64 }).notNull(),
+    nationality: char('nationality', { length: 2 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    phone: varchar('phone', { length: 32 }),
+    notes: text('notes'),
+    anonymizedAt: timestamp('anonymized_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('guests_document_hash_idx').on(table.documentHash),
+    index('guests_nationality_active_idx')
+      .on(table.nationality)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('guests_lower_full_name_idx').on(sql`lower(${table.fullName})`),
+    check('guests_nationality_iso_check', sql`${table.nationality} ~ '^[A-Z]{2}$'`),
+  ],
+);
+
+export const reservations = pgTable(
+  'reservations',
+  {
+    id: uuid('id').primaryKey(),
+    confirmationCode: varchar('confirmation_code', { length: 16 }).notNull(),
+    guestId: uuid('guest_id')
+      .notNull()
+      .references(() => guests.id, { onDelete: 'restrict' }),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'restrict' }),
+    checkInDate: date('check_in_date', { mode: 'string' }).notNull(),
+    checkOutDate: date('check_out_date', { mode: 'string' }).notNull(),
+    actualCheckInAt: timestamp('actual_check_in_at', { withTimezone: true }),
+    actualCheckOutAt: timestamp('actual_check_out_at', { withTimezone: true }),
+    guestsCount: smallint('guests_count').notNull(),
+    companionsCount: smallint('companions_count').notNull(),
+    status: reservationStatusEnum('status').notNull().default('RESERVED'),
+    paymentMethod: paymentMethodEnum('payment_method').notNull(),
+    paymentMethodDetail: varchar('payment_method_detail', { length: 120 }),
+    paymentStatus: paymentStatusEnum('payment_status').notNull().default('PENDING'),
+    totalAmountCents: bigint('total_amount_cents', { mode: 'number' }).notNull().default(0),
+    paidAmountCents: bigint('paid_amount_cents', { mode: 'number' }).notNull().default(0),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('ARS'),
+    paymentReference: varchar('payment_reference', { length: 64 }),
+    notes: text('notes'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('reservations_confirmation_code_uidx').on(table.confirmationCode),
+    index('reservations_status_dates_idx').on(table.status, table.checkInDate, table.checkOutDate),
+    index('reservations_room_status_idx').on(table.roomId, table.status),
+    index('reservations_guest_idx').on(table.guestId),
+    index('reservations_payment_status_idx').on(table.paymentStatus),
+    check('reservations_dates_check', sql`${table.checkOutDate} > ${table.checkInDate}`),
+    check(
+      'reservations_guests_count_check',
+      sql`${table.guestsCount} >= 1 AND ${table.companionsCount} = ${table.guestsCount} - 1`,
+    ),
+    check(
+      'reservations_amounts_check',
+      sql`${table.paidAmountCents} >= 0 AND ${table.totalAmountCents} >= 0`,
+    ),
+  ],
+);
+
+export const reservationPayments = pgTable(
+  'reservation_payments',
+  {
+    id: uuid('id').primaryKey(),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'restrict' }),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('ARS'),
+    paymentMethod: paymentMethodEnum('payment_method').notNull(),
+    paymentMethodDetail: varchar('payment_method_detail', { length: 120 }),
+    reference: varchar('reference', { length: 64 }),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('reservation_payments_received_method_idx').on(table.receivedAt, table.paymentMethod),
+    index('reservation_payments_reservation_idx').on(table.reservationId),
+    check('reservation_payments_amount_positive_check', sql`${table.amountCents} > 0`),
   ],
 );

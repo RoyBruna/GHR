@@ -4,7 +4,11 @@ import {
   authTokens,
   checklistTemplateItems,
   checklistTemplates,
+  guests,
   notifications,
+  reservationPayments,
+  reservations,
+  rooms,
   sessions,
   shiftHistory,
   shiftReportAmendments,
@@ -169,5 +173,40 @@ export const shiftReportAmendmentsRelations = relations(shiftReportAmendments, (
   report: one(shiftReports, {
     fields: [shiftReportAmendments.reportId],
     references: [shiftReports.id],
+  }),
+}));
+
+export const roomsRelations = relations(rooms, ({ many }) => ({
+  reservations: many(reservations),
+}));
+
+export const guestsRelations = relations(guests, ({ many }) => ({
+  reservations: many(reservations),
+}));
+
+export const reservationsRelations = relations(reservations, ({ one, many }) => ({
+  guest: one(guests, {
+    fields: [reservations.guestId],
+    references: [guests.id],
+  }),
+  room: one(rooms, {
+    fields: [reservations.roomId],
+    references: [rooms.id],
+  }),
+  creator: one(users, {
+    fields: [reservations.createdBy],
+    references: [users.id],
+  }),
+  payments: many(reservationPayments),
+}));
+
+export const reservationPaymentsRelations = relations(reservationPayments, ({ one }) => ({
+  reservation: one(reservations, {
+    fields: [reservationPayments.reservationId],
+    references: [reservations.id],
+  }),
+  recorder: one(users, {
+    fields: [reservationPayments.recordedBy],
+    references: [users.id],
   }),
 }));

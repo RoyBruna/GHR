@@ -50,7 +50,7 @@ export function AuthenticatedShell({
     ];
 
     if (userRole === 'OWNER' || userRole === 'MANAGER' || isFrontDesk) {
-      items.push({ href: '/guests', label: 'Huéspedes y ocupación', badge: 'F5', disabled: true });
+      items.push({ href: '/guests', label: 'Huéspedes y ocupación' });
     }
 
     if (userRole === 'OWNER') {

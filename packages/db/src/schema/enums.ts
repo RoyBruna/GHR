@@ -49,3 +49,39 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'SHIFT_CHANGED',
   'ROSTER_CONFLICT',
 ]);
+
+export const roomTypeEnum = pgEnum('room_type', [
+  'SINGLE',
+  'DOUBLE',
+  'TWIN',
+  'TRIPLE',
+  'SUITE',
+  'FAMILY',
+]);
+
+export const roomStatusEnum = pgEnum('room_status', [
+  'AVAILABLE',
+  'OCCUPIED',
+  'MAINTENANCE',
+  'RESERVED',
+]);
+
+export const reservationStatusEnum = pgEnum('reservation_status', [
+  'RESERVED',
+  'CHECKED_IN',
+  'CHECKED_OUT',
+  'CANCELLED',
+  'NO_SHOW',
+]);
+
+export const paymentMethodEnum = pgEnum('payment_method', [
+  'CASH',
+  'DEBIT',
+  'CREDIT',
+  'TRANSFER',
+  'OTHER',
+]);
+
+export const paymentStatusEnum = pgEnum('payment_status', ['PAID', 'PENDING', 'PARTIAL']);
+
+export const documentTypeEnum = pgEnum('document_type', ['DNI', 'PASSPORT', 'OTHER']);
