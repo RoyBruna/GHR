@@ -13,6 +13,7 @@ export * from './errors';
 export * from './schemas/analytics';
 export * from './schemas/auth';
 export * from './schemas/common';
+export * from './schemas/desktop';
 export * from './schemas/guests';
 export * from './schemas/notifications';
 export * from './schemas/reports';

@@ -30,3 +30,7 @@ Thumbs.db
 
 # Local private attachment storage (dev fallback when R2 is not configured)
 .ghr-local-storage/
+
+# Tauri / Rust build artifacts
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

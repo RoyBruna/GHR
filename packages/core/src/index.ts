@@ -14,6 +14,7 @@ export * from './use-cases/auth/invitations.use-case';
 export * from './use-cases/auth/login.use-case';
 export * from './use-cases/auth/password-reset.use-case';
 export * from './use-cases/auth/session.use-case';
+export * from './use-cases/desktop/reception-today.use-case';
 export * from './use-cases/guests/guests.use-case';
 export * from './use-cases/guests/reservations.use-case';
 export * from './use-cases/guests/rooms.use-case';

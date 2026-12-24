@@ -15,6 +15,7 @@ export default tseslint.config(
       '**/coverage/**',
       'packages/db/migrations/**',
       'apps/web/next-env.d.ts',
+      '**/src-tauri/**',
     ],
   },
   js.configs.recommended,
