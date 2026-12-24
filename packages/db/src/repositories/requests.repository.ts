@@ -6,7 +6,7 @@ import type {
   UnavailableDateRange,
 } from '@ghr/shared';
 import { AppError, ERROR_CODES, formatShiftLocalTimes, generateUuidV7 } from '@ghr/shared';
-import { and, count, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../client';
 import { shiftRequests, shifts, users, workAreas } from '../schema/tables';
 
@@ -370,5 +370,59 @@ export const requestsRepository = {
     }
 
     return map;
+  },
+
+  async listUpcomingImportantDatesForEmployee(
+    db: DbExecutor,
+    employeeId: string,
+    fromDate: string,
+    toDate: string,
+    limit = 10,
+  ): Promise<
+    {
+      id: string;
+      type: RequestType;
+      startDate: string;
+      endDate: string;
+      reason: string;
+    }[]
+  > {
+    const rows = await db
+      .select({
+        id: shiftRequests.id,
+        type: shiftRequests.type,
+        startDate: shiftRequests.startDate,
+        endDate: shiftRequests.endDate,
+        reason: shiftRequests.reason,
+      })
+      .from(shiftRequests)
+      .where(
+        and(
+          eq(shiftRequests.requesterId, employeeId),
+          eq(shiftRequests.status, 'APPROVED'),
+          inArray(shiftRequests.type, [
+            'LEAVE',
+            'BIRTHDAY',
+            'AVAILABILITY',
+            'UNAVAILABILITY',
+            'PERSONAL_EVENT',
+          ]),
+          sql`${shiftRequests.startDate} IS NOT NULL`,
+          lte(shiftRequests.startDate, toDate),
+          gte(sql`coalesce(${shiftRequests.endDate}, ${shiftRequests.startDate})`, fromDate),
+        ),
+      )
+      .orderBy(asc(shiftRequests.startDate))
+      .limit(limit);
+
+    return rows
+      .filter((r): r is typeof r & { startDate: string } => r.startDate !== null)
+      .map((r) => ({
+        id: r.id,
+        type: r.type,
+        startDate: r.startDate,
+        endDate: r.endDate ?? r.startDate,
+        reason: r.reason,
+      }));
   },
 };

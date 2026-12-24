@@ -33,6 +33,11 @@ import {
 } from '@ghr/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { recordAudit } from '../../audit';
+import {
+  getCachedChecklistTemplates,
+  invalidateChecklistTemplates,
+  setCachedChecklistTemplates,
+} from '../../cache/hot-reads-cache';
 import { sanitizeReportImage } from '../../security/image-sanitizer';
 import { sha256Hex } from '../../security/tokens';
 import {
@@ -85,16 +90,20 @@ export async function listChecklistTemplatesUseCase(
   session: AuthenticatedSession,
   includeInactive = false,
 ): Promise<ChecklistTemplateDto[]> {
-  return withAuthContext(
+  const effectiveIncludeInactive = session.actor.role === 'OWNER' ? includeInactive : false;
+  const cached = getCachedChecklistTemplates(deps.db, effectiveIncludeInactive);
+  if (cached) {
+    return cached;
+  }
+
+  const templates = await withAuthContext(
     deps.db,
     session.actor,
-    (tx) =>
-      reportsRepository.listChecklistTemplates(
-        tx,
-        session.actor.role === 'OWNER' ? includeInactive : false,
-      ),
+    (tx) => reportsRepository.listChecklistTemplates(tx, effectiveIncludeInactive),
     { enforceAppRole: deps.enforceAppRole },
   );
+  setCachedChecklistTemplates(deps.db, effectiveIncludeInactive, templates);
+  return templates;
 }
 
 export async function upsertChecklistTemplateUseCase(
@@ -106,7 +115,7 @@ export async function upsertChecklistTemplateUseCase(
 ): Promise<ChecklistTemplateDto> {
   assertCan(session.actor, 'areas:manage');
 
-  return withAuthContext(
+  const saved = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -115,28 +124,30 @@ export async function upsertChecklistTemplateUseCase(
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Área de trabajo no encontrada.');
       }
 
-      const saved = await reportsRepository.replaceAreaChecklistTemplate(tx, areaId, input);
+      const replaced = await reportsRepository.replaceAreaChecklistTemplate(tx, areaId, input);
 
       await recordAudit(tx, {
         actorId: session.actor.userId,
         actorRole: session.actor.role,
         action: 'CHECKLIST_TEMPLATE_SAVED',
         entityType: 'checklist_template',
-        entityId: saved.id,
+        entityId: replaced.id,
         requestId: meta.requestId,
         ipAddress: meta.ipAddress,
         userAgent: meta.userAgent,
         metadata: {
           areaId,
-          version: saved.version,
-          itemCount: saved.items.length,
+          version: replaced.version,
+          itemCount: replaced.items.length,
         },
       });
 
-      return saved;
+      return replaced;
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  invalidateChecklistTemplates(deps.db);
+  return saved;
 }
 
 export interface SubmittableShiftItem {

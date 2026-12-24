@@ -122,4 +122,12 @@ export const notificationsRepository = {
 
     return { updatedCount: updated.length };
   },
+
+  async countUnread(db: DbExecutor, recipientId: string): Promise<number> {
+    const [row] = await db
+      .select({ value: count() })
+      .from(notifications)
+      .where(and(eq(notifications.recipientId, recipientId), isNull(notifications.readAt)));
+    return row?.value ?? 0;
+  },
 };

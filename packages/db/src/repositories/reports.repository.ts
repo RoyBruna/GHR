@@ -604,4 +604,22 @@ export const reportsRepository = {
       .limit(1);
     return row ?? null;
   },
+
+  async countOpenFollowUps(db: DbExecutor, allowedAreaIds?: string[]): Promise<number> {
+    const conditions = [
+      eq(shiftReports.requiresFollowUp, true),
+      isNull(shiftReports.followUpResolvedAt),
+    ];
+    if (allowedAreaIds) {
+      if (allowedAreaIds.length === 0) {
+        return 0;
+      }
+      conditions.push(inArray(shiftReports.areaId, allowedAreaIds));
+    }
+    const [row] = await db
+      .select({ value: count() })
+      .from(shiftReports)
+      .where(and(...conditions));
+    return row?.value ?? 0;
+  },
 };

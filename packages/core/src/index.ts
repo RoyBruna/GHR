@@ -1,4 +1,5 @@
 export * from './audit';
+export * from './cache/hot-reads-cache';
 export * from './logger';
 export * from './security/image-sanitizer';
 export * from './security/password';
@@ -6,6 +7,9 @@ export * from './security/rate-limiter';
 export * from './security/storage';
 export * from './security/tokens';
 export * from './types';
+export * from './use-cases/analytics/audit.use-case';
+export * from './use-cases/analytics/dashboard.use-case';
+export * from './use-cases/analytics/operational-reports.use-case';
 export * from './use-cases/auth/invitations.use-case';
 export * from './use-cases/auth/login.use-case';
 export * from './use-cases/auth/password-reset.use-case';

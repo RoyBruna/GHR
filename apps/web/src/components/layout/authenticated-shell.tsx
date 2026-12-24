@@ -57,7 +57,7 @@ export function AuthenticatedShell({
       items.push(
         { href: '/users', label: 'Usuarios y roles' },
         { href: '/settings', label: 'Configuración hotel' },
-        { href: '/audit', label: 'Auditoría', badge: 'F6', disabled: true },
+        { href: '/audit', label: 'Auditoría y reportes' },
       );
     }
 

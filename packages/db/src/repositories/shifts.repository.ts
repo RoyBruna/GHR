@@ -6,7 +6,7 @@ import {
   generateUuidV7,
   shiftDateOnly,
 } from '@ghr/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../client';
 import { shiftHistory, shifts, users, workAreas, type ShiftSnapshotJson } from '../schema/tables';
 
@@ -419,5 +419,80 @@ export const shiftsRepository = {
       .from(users)
       .where(and(eq(users.status, 'ACTIVE'), isNull(users.deletedAt)))
       .orderBy(asc(users.fullName));
+  },
+
+  async listForWorkedHoursRange(
+    db: DbExecutor,
+    filters: {
+      rangeStartUtc: Date;
+      rangeEndUtc: Date;
+      areaId?: string;
+      employeeId?: string;
+    },
+  ): Promise<HydratedShiftRow[]> {
+    const conditions = [
+      isNull(shifts.deletedAt),
+      lt(shifts.startsAt, filters.rangeEndUtc),
+      gt(shifts.endsAt, filters.rangeStartUtc),
+    ];
+    if (filters.areaId) {
+      conditions.push(eq(shifts.areaId, filters.areaId));
+    }
+    if (filters.employeeId) {
+      conditions.push(eq(shifts.employeeId, filters.employeeId));
+    }
+
+    return db
+      .select({
+        shift: shifts,
+        area: {
+          id: workAreas.id,
+          code: workAreas.code,
+          name: workAreas.name,
+          colorHex: workAreas.colorHex,
+        },
+        employee: {
+          id: users.id,
+          fullName: users.fullName,
+          email: users.email,
+        },
+      })
+      .from(shifts)
+      .innerJoin(workAreas, eq(shifts.areaId, workAreas.id))
+      .innerJoin(users, eq(shifts.employeeId, users.id))
+      .where(and(...conditions))
+      .orderBy(asc(users.fullName), asc(shifts.startsAt));
+  },
+
+  async findNextOrActiveShiftForEmployee(
+    db: DbExecutor,
+    employeeId: string,
+    now: Date,
+  ): Promise<HydratedShiftRow | null> {
+    const [row] = await db
+      .select({
+        shift: shifts,
+        area: {
+          id: workAreas.id,
+          code: workAreas.code,
+          name: workAreas.name,
+          colorHex: workAreas.colorHex,
+        },
+        employee: {
+          id: users.id,
+          fullName: users.fullName,
+          email: users.email,
+        },
+      })
+      .from(shifts)
+      .innerJoin(workAreas, eq(shifts.areaId, workAreas.id))
+      .innerJoin(users, eq(shifts.employeeId, users.id))
+      .where(
+        and(isNull(shifts.deletedAt), eq(shifts.employeeId, employeeId), gt(shifts.endsAt, now)),
+      )
+      .orderBy(asc(shifts.startsAt))
+      .limit(1);
+
+    return row ?? null;
   },
 };

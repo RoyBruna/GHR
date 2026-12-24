@@ -14,6 +14,14 @@ import type {
 import { AppError, assertCan, ERROR_CODES } from '@ghr/shared';
 import { recordAudit } from '../../audit';
 import {
+  getCachedHotelSettings,
+  getCachedWorkAreas,
+  invalidateHotelSettings,
+  invalidateWorkAreas,
+  setCachedHotelSettings,
+  setCachedWorkAreas,
+} from '../../cache/hot-reads-cache';
+import {
   assertStepUp,
   type AuthenticatedSession,
   type CoreDeps,
@@ -26,7 +34,12 @@ export async function getHotelSettingsUseCase(
 ): Promise<HotelSettingsDto> {
   assertCan(session.actor, 'settings:read');
 
-  return withAuthContext(
+  const cached = getCachedHotelSettings(deps.db);
+  if (cached) {
+    return cached;
+  }
+
+  const dto = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -41,6 +54,8 @@ export async function getHotelSettingsUseCase(
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  setCachedHotelSettings(deps.db, dto);
+  return dto;
 }
 
 export async function updateHotelSettingsUseCase(
@@ -52,7 +67,7 @@ export async function updateHotelSettingsUseCase(
   assertCan(session.actor, 'settings:update');
   assertStepUp(session);
 
-  return withAuthContext(
+  const dto = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -96,6 +111,8 @@ export async function updateHotelSettingsUseCase(
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  invalidateHotelSettings(deps.db);
+  return dto;
 }
 
 export async function listWorkAreasUseCase(
@@ -104,19 +121,24 @@ export async function listWorkAreasUseCase(
   includeInactive = false,
 ): Promise<WorkAreaDto[]> {
   assertCan(session.actor, 'areas:read');
+  const effectiveIncludeInactive = session.actor.role === 'OWNER' ? includeInactive : false;
 
-  return withAuthContext(
+  const cached = getCachedWorkAreas(deps.db, effectiveIncludeInactive);
+  if (cached) {
+    return cached;
+  }
+
+  const areas = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
-      const rows = await settingsRepository.listWorkAreas(
-        tx,
-        session.actor.role === 'OWNER' ? includeInactive : false,
-      );
+      const rows = await settingsRepository.listWorkAreas(tx, effectiveIncludeInactive);
       return rows.map(mapWorkAreaToDto);
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  setCachedWorkAreas(deps.db, effectiveIncludeInactive, areas);
+  return areas;
 }
 
 export async function createWorkAreaUseCase(
@@ -127,7 +149,7 @@ export async function createWorkAreaUseCase(
 ): Promise<WorkAreaDto> {
   assertCan(session.actor, 'areas:manage');
 
-  return withAuthContext(
+  const createdDto = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -154,6 +176,8 @@ export async function createWorkAreaUseCase(
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  invalidateWorkAreas(deps.db);
+  return createdDto;
 }
 
 export async function updateWorkAreaUseCase(
@@ -165,7 +189,7 @@ export async function updateWorkAreaUseCase(
 ): Promise<WorkAreaDto> {
   assertCan(session.actor, 'areas:manage');
 
-  return withAuthContext(
+  const updatedDto = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -206,4 +230,6 @@ export async function updateWorkAreaUseCase(
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+  invalidateWorkAreas(deps.db);
+  return updatedDto;
 }

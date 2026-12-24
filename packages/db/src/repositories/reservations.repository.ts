@@ -1,4 +1,5 @@
 import type {
+  DailyGuestReportRowDto,
   ListReservationsQuery,
   PaginatedResult,
   PaymentMethod,
@@ -15,7 +16,7 @@ import {
   generateConfirmationCode,
   generateUuidV7,
 } from '@ghr/shared';
-import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../client';
 import { guests, reservationPayments, reservations, rooms, users } from '../schema/tables';
 
@@ -634,5 +635,84 @@ export const reservationsRepository = {
     }
 
     return { todayMovements, upcomingNext7Days };
+  },
+
+  async listForOccupancyRange(
+    db: DbExecutor,
+    fromDate: string,
+    toDate: string,
+  ): Promise<
+    {
+      id: string;
+      roomId: string;
+      checkInDate: string;
+      checkOutDate: string;
+      guestsCount: number;
+      status: ReservationStatus;
+    }[]
+  > {
+    return db
+      .select({
+        id: reservations.id,
+        roomId: reservations.roomId,
+        checkInDate: reservations.checkInDate,
+        checkOutDate: reservations.checkOutDate,
+        guestsCount: reservations.guestsCount,
+        status: reservations.status,
+      })
+      .from(reservations)
+      .where(
+        and(
+          inArray(reservations.status, ['RESERVED', 'CHECKED_IN', 'CHECKED_OUT']),
+          lte(reservations.checkInDate, toDate),
+          gt(reservations.checkOutDate, fromDate),
+        ),
+      );
+  },
+
+  async listGuestsPresentOnDate(
+    db: DbExecutor,
+    targetDate: string,
+    isToday: boolean,
+  ): Promise<DailyGuestReportRowDto[]> {
+    const whereClause = isToday
+      ? eq(reservations.status, 'CHECKED_IN')
+      : and(
+          inArray(reservations.status, ['CHECKED_IN', 'CHECKED_OUT']),
+          lte(reservations.checkInDate, targetDate),
+          gt(reservations.checkOutDate, targetDate),
+        );
+
+    const rows = await db
+      .select({
+        reservation: reservations,
+        guest: guests,
+        room: rooms,
+      })
+      .from(reservations)
+      .innerJoin(guests, eq(reservations.guestId, guests.id))
+      .innerJoin(rooms, eq(reservations.roomId, rooms.id))
+      .where(whereClause)
+      .orderBy(asc(rooms.roomNumber), asc(guests.fullName));
+
+    return rows.map(({ reservation, guest, room }) => ({
+      confirmationCode: reservation.confirmationCode,
+      roomNumber: room.roomNumber,
+      floorOrWing: room.floorOrWing,
+      guestFullName: guest.fullName,
+      documentType: guest.documentType,
+      documentNumber: guest.documentNumber,
+      nationality: guest.nationality.trim().toUpperCase(),
+      guestsCount: reservation.guestsCount,
+      companionsCount: reservation.companionsCount,
+      checkInDate: reservation.checkInDate,
+      checkOutDate: reservation.checkOutDate,
+      status: reservation.status,
+      paymentMethod: reservation.paymentMethod,
+      paymentStatus: reservation.paymentStatus,
+      totalAmountCents: reservation.totalAmountCents,
+      paidAmountCents: reservation.paidAmountCents,
+      currencyCode: reservation.currencyCode.trim().toUpperCase(),
+    }));
   },
 };

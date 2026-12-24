@@ -1,4 +1,5 @@
 export * from './design-tokens';
+export * from './domain/analytics';
 export * from './domain/datetime';
 export * from './domain/password-policy';
 export * from './domain/rbac';
@@ -9,6 +10,7 @@ export * from './domain/roster';
 export * from './domain/uuid';
 export * from './enums';
 export * from './errors';
+export * from './schemas/analytics';
 export * from './schemas/auth';
 export * from './schemas/common';
 export * from './schemas/guests';
