@@ -2,6 +2,7 @@ import {
   type AuthenticatedSession,
   authenticateSessionUseCase,
   createRequestLogger,
+  reportServerException,
   type RequestMeta,
 } from '@ghr/core';
 import { AppError, ERROR_CODES, generateUuidV7, toPublicErrorResponse } from '@ghr/shared';
@@ -108,6 +109,14 @@ export function createApiHandler<P extends Record<string, string> = Record<strin
 
       if (status >= 500) {
         reqLog.error({ err: rawError, path: request.nextUrl.pathname }, 'Unhandled API error');
+        void reportServerException(rawError, {
+          requestId,
+          path: request.nextUrl.pathname,
+          method: request.method,
+          statusCode: status,
+          dsn: process.env.SENTRY_DSN,
+          environment: process.env.NODE_ENV,
+        });
       } else {
         reqLog.warn(
           { code: body.error.code, status, path: request.nextUrl.pathname },

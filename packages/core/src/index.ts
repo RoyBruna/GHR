@@ -5,6 +5,7 @@ export * from './security/image-sanitizer';
 export * from './security/password';
 export * from './security/rate-limiter';
 export * from './security/storage';
+export * from './security/telemetry';
 export * from './security/tokens';
 export * from './types';
 export * from './use-cases/analytics/audit.use-case';

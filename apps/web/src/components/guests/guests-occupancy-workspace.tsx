@@ -609,6 +609,7 @@ export function GuestsOccupancyWorkspace({
                 }}
               />
               <Select
+                aria-label="Filtrar por habitación"
                 value={occRoomId}
                 onChange={(e) => {
                   setOccRoomId(e.target.value);
@@ -623,6 +624,7 @@ export function GuestsOccupancyWorkspace({
                 ))}
               </Select>
               <Select
+                aria-label="Filtrar por estado de pago"
                 value={occPayStatus}
                 onChange={(e) => {
                   setOccPayStatus(e.target.value);
@@ -690,6 +692,7 @@ export function GuestsOccupancyWorkspace({
               }}
             />
             <Select
+              aria-label="Filtrar por estado de reserva"
               value={resStatus}
               onChange={(e) => {
                 setResStatus(e.target.value);
@@ -704,6 +707,7 @@ export function GuestsOccupancyWorkspace({
               ))}
             </Select>
             <Select
+              aria-label="Filtrar reservas por estado de pago"
               value={resPayStatus}
               onChange={(e) => {
                 setResPayStatus(e.target.value);

@@ -1,6 +1,7 @@
 import { listWorkAreasUseCase } from '@ghr/core';
 import { formatHotelDateTime } from '@ghr/shared';
 import { Panel, StatusBadge } from '@ghr/ui';
+import Link from 'next/link';
 import { requireServerSession } from '@/lib/http/server-auth';
 import { getCoreDeps } from '@/lib/runtime';
 
@@ -72,6 +73,16 @@ export default async function ProfilePage() {
           </div>
         </dl>
       </Panel>
+
+      <footer className="flex items-center gap-3 border-t border-[#E9ECEF] pt-3 text-[12px] text-[#6B7280]">
+        <Link href="/legal/terms" className="hover:text-[#111827] hover:underline">
+          Términos de uso
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/legal/privacy" className="hover:text-[#111827] hover:underline">
+          Privacidad
+        </Link>
+      </footer>
     </div>
   );
 }

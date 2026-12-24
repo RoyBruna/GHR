@@ -392,6 +392,7 @@ export function AuditReportingWorkspace({
                 }}
               />
               <Select
+                aria-label="Filtrar por actor"
                 value={actorId}
                 onChange={(e) => {
                   setActorId(e.target.value);
@@ -406,6 +407,7 @@ export function AuditReportingWorkspace({
                 ))}
               </Select>
               <Select
+                aria-label="Filtrar por acción"
                 value={action}
                 onChange={(e) => {
                   setAction(e.target.value);
@@ -420,6 +422,7 @@ export function AuditReportingWorkspace({
                 ))}
               </Select>
               <Select
+                aria-label="Filtrar por entidad"
                 value={entityType}
                 onChange={(e) => {
                   setEntityType(e.target.value);

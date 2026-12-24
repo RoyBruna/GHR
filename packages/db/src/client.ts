@@ -1,4 +1,5 @@
 import { Pool as NeonPool } from '@neondatabase/serverless';
+import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
@@ -54,4 +55,8 @@ export function createDatabase(connectionString: string): DatabaseHandle {
     db,
     close: () => pool.end(),
   };
+}
+
+export async function pingDatabase(db: GhrDatabase): Promise<void> {
+  await db.execute(sql`SELECT 1`);
 }

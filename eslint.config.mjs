@@ -15,6 +15,9 @@ export default tseslint.config(
       '**/coverage/**',
       'packages/db/migrations/**',
       'apps/web/next-env.d.ts',
+      '**/playwright-report/**',
+      '**/test-results/**',
+      '**/blob-report/**',
       '**/src-tauri/**',
     ],
   },
@@ -68,7 +71,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.ts', '**/*.test.tsx'],
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
