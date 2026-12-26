@@ -48,6 +48,8 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'SHIFT_ASSIGNED',
   'SHIFT_CHANGED',
   'ROSTER_CONFLICT',
+  'CASH_VARIANCE',
+  'HOUSEKEEPING_CHECKOUT_DIRTY',
 ]);
 
 export const roomTypeEnum = pgEnum('room_type', [
@@ -85,3 +87,39 @@ export const paymentMethodEnum = pgEnum('payment_method', [
 export const paymentStatusEnum = pgEnum('payment_status', ['PAID', 'PENDING', 'PARTIAL']);
 
 export const documentTypeEnum = pgEnum('document_type', ['DNI', 'PASSPORT', 'OTHER']);
+
+export const cashSessionStatusEnum = pgEnum('cash_session_status', ['OPEN', 'CLOSED']);
+
+export const cashMovementTypeEnum = pgEnum('cash_movement_type', [
+  'PETTY_INCOME',
+  'PETTY_EXPENSE',
+  'CASH_DROP',
+]);
+
+export const housekeepingStatusEnum = pgEnum('housekeeping_status', [
+  'DIRTY',
+  'CLEANING',
+  'CLEAN',
+  'INSPECTED',
+  'OUT_OF_ORDER',
+]);
+
+export const housekeepingPriorityEnum = pgEnum('housekeeping_priority', [
+  'LOW',
+  'NORMAL',
+  'HIGH',
+  'URGENT',
+]);
+
+export const housekeepingTaskStatusEnum = pgEnum('housekeeping_task_status', [
+  'PENDING',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'INSPECTED',
+]);
+
+export const emailDeliveryStatusEnum = pgEnum('email_delivery_status', [
+  'SENT',
+  'FAILED',
+  'SKIPPED_UNCONFIGURED',
+]);

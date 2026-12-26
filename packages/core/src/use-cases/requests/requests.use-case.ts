@@ -32,7 +32,9 @@ import {
 } from '@ghr/shared';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { recordAudit } from '../../audit';
+import { buildShiftRequestReviewedEmail } from '../../email/templates';
 import { sha256Hex } from '../../security/tokens';
+import { dispatchTrackedEmail } from '../email/email.use-case';
 import type { AuthenticatedSession, CoreDeps, RequestMeta } from '../../types';
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -603,7 +605,7 @@ export async function reviewShiftRequestUseCase(
     }),
   );
 
-  return withAuthContext(
+  const reviewResult = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -1014,4 +1016,45 @@ export async function reviewShiftRequestUseCase(
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+
+  try {
+    const emailMeta = await withSystemContext(
+      deps.db,
+      async (tx) => {
+        const [settings, requester] = await Promise.all([
+          settingsRepository.getHotelSettings(tx),
+          usersRepository.findById(tx, reviewResult.request.requesterId),
+        ]);
+        if (!requester) {
+          return null;
+        }
+        return {
+          hotelName: settings?.name ?? 'GHR Hotel',
+          email: requester.user.email,
+          fullName: requester.user.fullName,
+        };
+      },
+      { enforceAppRole: deps.enforceAppRole },
+    );
+
+    if (emailMeta) {
+      await dispatchTrackedEmail(deps, {
+        to: emailMeta.email,
+        rendered: buildShiftRequestReviewedEmail({
+          hotelName: emailMeta.hotelName,
+          fullName: emailMeta.fullName,
+          requestTypeLabel: REQUEST_TYPE_LABELS[reviewResult.request.type],
+          approved: reviewResult.request.status === 'APPROVED',
+          reviewerName: session.fullName,
+          comment: reviewResult.request.reviewComment,
+        }),
+        entityType: 'shift_request',
+        entityId: reviewResult.request.id,
+      });
+    }
+  } catch {
+    // Email notification failure must never disrupt request approval responses.
+  }
+
+  return reviewResult;
 }

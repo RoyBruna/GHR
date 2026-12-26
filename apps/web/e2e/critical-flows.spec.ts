@@ -101,6 +101,8 @@ test.describe('GHR Critical Flows, Security Headers & WCAG AA', () => {
       { path: '/requests', heading: /Solicitudes/i },
       { path: '/reports', heading: /Reportes de fin de turno|Reportes de turno/i },
       { path: '/guests', heading: /Huéspedes y ocupación/i },
+      { path: '/cash', heading: /Caja y arqueo por turno/i },
+      { path: '/housekeeping', heading: /Housekeeping por habitación/i },
       { path: '/audit', heading: /Auditoría/i },
       { path: '/settings', heading: /Configuración/i },
       { path: '/profile', heading: /Mi perfil/i },

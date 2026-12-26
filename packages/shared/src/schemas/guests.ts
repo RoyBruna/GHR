@@ -8,6 +8,7 @@ import {
   ROOM_STATUSES,
   ROOM_TYPES,
   type DocumentType,
+  type HousekeepingStatus,
   type PaymentMethod,
   type PaymentStatus,
   type ReservationStatus,
@@ -87,6 +88,7 @@ export interface RoomDto {
   roomType: RoomType;
   maxCapacity: number;
   status: RoomStatus;
+  housekeepingStatus: HousekeepingStatus;
   notes: string | null;
   version: number;
   createdAt: string;
@@ -256,6 +258,7 @@ export const transitionReservationSchema = z.object({
   reason: z.string().trim().max(500).optional(),
   documentType: z.enum(DOCUMENT_TYPES).optional(),
   documentNumber: z.string().trim().min(4).max(64).optional(),
+  allowDirtyOverride: z.boolean().optional(),
 });
 
 export type TransitionReservationInput = z.infer<typeof transitionReservationSchema>;

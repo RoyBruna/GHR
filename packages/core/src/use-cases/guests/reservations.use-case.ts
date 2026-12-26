@@ -1,11 +1,17 @@
 import {
   guestsRepository,
+  housekeepingRepository,
   idempotencyRepository,
+  notificationsRepository,
   reservationsRepository,
   roomsRepository,
   settingsRepository,
+  userAreaAssignments,
+  users,
   withAuthContext,
+  withSystemContext,
 } from '@ghr/db';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import type {
   CreateReservationInput,
   ListReservationsQuery,
@@ -22,6 +28,7 @@ import {
   assertCan,
   assertCheckInEligibility,
   assertReservationTransition,
+  assertRoomCleanForCheckIn,
   calculateNights,
   can,
   computeOccupancyPercent,
@@ -447,6 +454,11 @@ export async function checkInReservationUseCase(
         roomStatus: room.status,
       });
 
+      const canOverrideDirty =
+        Boolean(input.allowDirtyOverride) &&
+        (session.actor.role === 'OWNER' || session.actor.role === 'MANAGER');
+      assertRoomCleanForCheckIn(room.housekeepingStatus, canOverrideDirty);
+
       const now = new Date();
       await reservationsRepository.transitionStatus(tx, reservationId, {
         status: 'CHECKED_IN',
@@ -469,6 +481,10 @@ export async function checkInReservationUseCase(
           confirmationCode: existing.confirmationCode,
           roomNumber: room.roomNumber,
           guestsCount: existing.guestsCount,
+          ...(canOverrideDirty &&
+          (room.housekeepingStatus === 'DIRTY' || room.housekeepingStatus === 'CLEANING')
+            ? { dirtyOverride: true }
+            : {}),
         },
       });
 
@@ -507,6 +523,37 @@ export async function checkOutReservationUseCase(
   const normalizedKey = idempotencyKey?.trim();
   const requestHash = stableHash({ reservationId, ...input });
 
+  const hkRecipients = await withSystemContext(
+    deps.db,
+    async (sysTx) => {
+      const hkArea = await settingsRepository.findWorkAreaByCode(sysTx, 'HOUSEKEEPING');
+      const areaUserIds = hkArea
+        ? (
+            await sysTx
+              .select({ userId: userAreaAssignments.userId })
+              .from(userAreaAssignments)
+              .where(eq(userAreaAssignments.areaId, hkArea.id))
+          ).map((r) => r.userId)
+        : [];
+
+      const filters = [eq(users.role, 'OWNER')];
+      if (hkArea) {
+        filters.push(eq(users.primaryAreaId, hkArea.id));
+      }
+      if (areaUserIds.length > 0) {
+        filters.push(inArray(users.id, areaUserIds));
+      }
+
+      const rows = await sysTx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.status, 'ACTIVE'), isNull(users.deletedAt), or(...filters)));
+
+      return Array.from(new Set(rows.map((r) => r.id)));
+    },
+    { enforceAppRole: deps.enforceAppRole },
+  );
+
   return withAuthContext(
     deps.db,
     session.actor,
@@ -544,6 +591,7 @@ export async function checkOutReservationUseCase(
         actualCheckOutAt: now,
       });
 
+      let createdTaskId: string | null = null;
       if (room && room.status !== 'MAINTENANCE') {
         const hasArrivalToday = await reservationsRepository.hasReservedStartingTodayForRoom(
           tx,
@@ -551,6 +599,42 @@ export async function checkOutReservationUseCase(
           todayDate,
         );
         await roomsRepository.updateStatus(tx, room.id, hasArrivalToday ? 'RESERVED' : 'AVAILABLE');
+        await roomsRepository.updateHousekeepingStatus(tx, room.id, 'DIRTY');
+
+        const existingTask = await housekeepingRepository.findActiveTaskForRoomOnDate(
+          tx,
+          room.id,
+          todayDate,
+        );
+        if (!existingTask) {
+          const createdTask = await housekeepingRepository.createTask(tx, {
+            roomId: room.id,
+            taskDate: todayDate,
+            priority: hasArrivalToday ? 'URGENT' : 'NORMAL',
+            notes: hasArrivalToday
+              ? 'Check-out realizado con llegada programada hoy.'
+              : 'Limpieza post check-out generada automáticamente.',
+          });
+          createdTaskId = createdTask.id;
+        }
+
+        if (hkRecipients.length > 0) {
+          await notificationsRepository.createMany(
+            tx,
+            hkRecipients.map((recipientId) => ({
+              recipientId,
+              type: 'HOUSEKEEPING_CHECKOUT_DIRTY' as const,
+              title: hasArrivalToday
+                ? `Limpieza urgente: Hab. ${room.roomNumber}`
+                : `Habitación sucia: Hab. ${room.roomNumber}`,
+              body: hasArrivalToday
+                ? `Check-out completado y hay una llegada esperada hoy en la habitación ${room.roomNumber}.`
+                : `Check-out completado en la habitación ${room.roomNumber}. Pendiente de limpieza.`,
+              entityType: 'housekeeping_task',
+              entityId: createdTaskId ?? existingTask?.id ?? room.id,
+            })),
+          );
+        }
       }
 
       await recordAudit(tx, {

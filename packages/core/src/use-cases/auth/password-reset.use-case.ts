@@ -8,9 +8,11 @@ import {
 import type { ConfirmPasswordResetInput, RequestPasswordResetInput } from '@ghr/shared';
 import { AppError, assertCan, ERROR_CODES, validatePasswordPolicy } from '@ghr/shared';
 import { recordAudit } from '../../audit';
+import { buildInvitationEmail, buildPasswordResetEmail } from '../../email/templates';
 import { hashPassword } from '../../security/password';
 import { assertRateLimit } from '../../security/rate-limiter';
 import { generateOpaqueToken, sha256Hex } from '../../security/tokens';
+import { dispatchTrackedEmail } from '../email/email.use-case';
 import {
   assertStepUp,
   type AuthenticatedSession,
@@ -29,13 +31,20 @@ export async function requestPasswordResetUseCase(
   await assertRateLimit(deps.rateLimiter, `pwreset:ip:${meta.ipAddress ?? 'unknown'}`, 5, 900);
   await assertRateLimit(deps.rateLimiter, `pwreset:account:${normalizedEmail}`, 3, 900);
 
-  let generatedForActiveUser = false;
-
-  await withSystemContext(
+  const pendingEmail = await withSystemContext(
     deps.db,
-    async (tx) => {
+    async (
+      tx,
+    ): Promise<{
+      to: string;
+      fullName: string;
+      hotelName: string;
+      resetPath: string;
+      userId: string;
+    } | null> => {
       const found = await usersRepository.findByEmail(tx, normalizedEmail);
       if (found?.user.status === 'ACTIVE') {
+        const settings = await settingsRepository.getHotelSettings(tx);
         const rawToken = generateOpaqueToken(32);
         const expiresAt = new Date(Date.now() + SESSION_POLICY.passwordResetTtlMs);
         await authRepository.createAuthToken(tx, {
@@ -55,11 +64,35 @@ export async function requestPasswordResetUseCase(
           ipAddress: meta.ipAddress,
           userAgent: meta.userAgent,
         });
-        generatedForActiveUser = true;
+        return {
+          to: found.user.email,
+          fullName: found.user.fullName,
+          hotelName: settings?.name ?? 'GHR Hotel',
+          resetPath: `/reset-password/${rawToken}`,
+          userId: found.user.id,
+        };
       }
+      return null;
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+
+  const generatedForActiveUser = pendingEmail !== null;
+
+  if (pendingEmail !== null) {
+    const origin = deps.appOrigin ?? 'http://localhost:3000';
+    await dispatchTrackedEmail(deps, {
+      to: pendingEmail.to,
+      rendered: buildPasswordResetEmail({
+        hotelName: pendingEmail.hotelName,
+        fullName: pendingEmail.fullName,
+        actionUrl: `${origin}${pendingEmail.resetPath}`,
+        expiresLabel: '1 hora',
+      }),
+      entityType: 'user',
+      entityId: pendingEmail.userId,
+    });
+  }
 
   return {
     message:
@@ -77,7 +110,7 @@ export async function generateOwnerResetLinkUseCase(
   assertCan(session.actor, 'users:reset_password');
   assertStepUp(session);
 
-  return withAuthContext(
+  const result = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -99,6 +132,7 @@ export async function generateOwnerResetLinkUseCase(
           : SESSION_POLICY.passwordResetTtlMs;
       const rawToken = generateOpaqueToken(32);
       const expiresAt = new Date(Date.now() + ttl);
+      const settings = await settingsRepository.getHotelSettings(tx);
 
       await authRepository.createAuthToken(tx, {
         userId: target.user.id,
@@ -123,12 +157,43 @@ export async function generateOwnerResetLinkUseCase(
       });
 
       return {
+        purpose,
+        targetEmail: target.user.email,
+        targetName: target.user.fullName,
+        hotelName: settings?.name ?? 'GHR Hotel',
         resetPath: purpose === 'INVITATION' ? `/invite/${rawToken}` : `/reset-password/${rawToken}`,
         expiresAt: expiresAt.toISOString(),
       };
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+
+  const origin = deps.appOrigin ?? 'http://localhost:3000';
+  const rendered =
+    result.purpose === 'INVITATION'
+      ? buildInvitationEmail({
+          hotelName: result.hotelName,
+          fullName: result.targetName,
+          actionUrl: `${origin}${result.resetPath}`,
+          expiresLabel: '48 horas',
+        })
+      : buildPasswordResetEmail({
+          hotelName: result.hotelName,
+          fullName: result.targetName,
+          actionUrl: `${origin}${result.resetPath}`,
+          expiresLabel: '1 hora',
+        });
+  await dispatchTrackedEmail(deps, {
+    to: result.targetEmail,
+    rendered,
+    entityType: 'user',
+    entityId: targetUserId,
+  });
+
+  return {
+    resetPath: result.resetPath,
+    expiresAt: result.expiresAt,
+  };
 }
 
 export async function confirmPasswordResetUseCase(

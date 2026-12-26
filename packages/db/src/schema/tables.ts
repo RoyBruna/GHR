@@ -20,8 +20,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   authTokenPurposeEnum,
+  cashMovementTypeEnum,
+  cashSessionStatusEnum,
   clientTypeEnum,
   documentTypeEnum,
+  emailDeliveryStatusEnum,
+  housekeepingPriorityEnum,
+  housekeepingStatusEnum,
+  housekeepingTaskStatusEnum,
   notificationTypeEnum,
   paymentMethodEnum,
   paymentStatusEnum,
@@ -549,6 +555,7 @@ export const rooms = pgTable(
     roomType: roomTypeEnum('room_type').notNull(),
     maxCapacity: smallint('max_capacity').notNull(),
     status: roomStatusEnum('status').notNull().default('AVAILABLE'),
+    housekeepingStatus: housekeepingStatusEnum('housekeeping_status').notNull().default('CLEAN'),
     notes: text('notes'),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
@@ -563,6 +570,9 @@ export const rooms = pgTable(
       .on(table.status)
       .where(sql`${table.deletedAt} IS NULL`),
     index('rooms_floor_or_wing_idx').on(table.floorOrWing),
+    index('rooms_housekeeping_status_idx')
+      .on(table.housekeepingStatus)
+      .where(sql`${table.deletedAt} IS NULL`),
     check('rooms_max_capacity_check', sql`${table.maxCapacity} BETWEEN 1 AND 12`),
   ],
 );
@@ -663,5 +673,122 @@ export const reservationPayments = pgTable(
     index('reservation_payments_received_method_idx').on(table.receivedAt, table.paymentMethod),
     index('reservation_payments_reservation_idx').on(table.reservationId),
     check('reservation_payments_amount_positive_check', sql`${table.amountCents} > 0`),
+  ],
+);
+
+export const cashSessions = pgTable(
+  'cash_sessions',
+  {
+    id: uuid('id').primaryKey(),
+    status: cashSessionStatusEnum('status').notNull().default('OPEN'),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('ARS'),
+    openedBy: uuid('opened_by').references(() => users.id, { onDelete: 'set null' }),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    openingBalanceCents: bigint('opening_balance_cents', { mode: 'number' }).notNull(),
+    openingNotes: text('opening_notes'),
+    closedBy: uuid('closed_by').references(() => users.id, { onDelete: 'set null' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closingNotes: text('closing_notes'),
+    expectedCashCents: bigint('expected_cash_cents', { mode: 'number' }),
+    cashPaymentsCents: bigint('cash_payments_cents', { mode: 'number' }),
+    debitPaymentsCents: bigint('debit_payments_cents', { mode: 'number' }),
+    creditPaymentsCents: bigint('credit_payments_cents', { mode: 'number' }),
+    transferPaymentsCents: bigint('transfer_payments_cents', { mode: 'number' }),
+    otherPaymentsCents: bigint('other_payments_cents', { mode: 'number' }),
+    pettyIncomeCents: bigint('petty_income_cents', { mode: 'number' }),
+    pettyExpenseCents: bigint('petty_expense_cents', { mode: 'number' }),
+    cashDropCents: bigint('cash_drop_cents', { mode: 'number' }),
+    declaredCashCents: bigint('declared_cash_cents', { mode: 'number' }),
+    varianceCashCents: bigint('variance_cash_cents', { mode: 'number' }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('cash_sessions_single_open_uidx')
+      .on(sql`(true)`)
+      .where(sql`${table.status} = 'OPEN'`),
+    index('cash_sessions_opened_at_idx').on(table.openedAt),
+    index('cash_sessions_status_idx').on(table.status),
+    check('cash_sessions_opening_non_negative_check', sql`${table.openingBalanceCents} >= 0`),
+    check(
+      'cash_sessions_declared_non_negative_check',
+      sql`${table.declaredCashCents} IS NULL OR ${table.declaredCashCents} >= 0`,
+    ),
+    check(
+      'cash_sessions_variance_notes_check',
+      sql`${table.status} = 'OPEN' OR COALESCE(${table.varianceCashCents}, 0) = 0 OR length(trim(COALESCE(${table.closingNotes}, ''))) >= 5`,
+    ),
+  ],
+);
+
+export const cashMovements = pgTable(
+  'cash_movements',
+  {
+    id: uuid('id').primaryKey(),
+    cashSessionId: uuid('cash_session_id')
+      .notNull()
+      .references(() => cashSessions.id, { onDelete: 'restrict' }),
+    type: cashMovementTypeEnum('type').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('ARS'),
+    description: varchar('description', { length: 240 }).notNull(),
+    reference: varchar('reference', { length: 64 }),
+    recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('cash_movements_session_idx').on(table.cashSessionId, table.createdAt),
+    check('cash_movements_amount_positive_check', sql`${table.amountCents} > 0`),
+  ],
+);
+
+export const housekeepingTasks = pgTable(
+  'housekeeping_tasks',
+  {
+    id: uuid('id').primaryKey(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'restrict' }),
+    taskDate: date('task_date', { mode: 'string' }).notNull(),
+    priority: housekeepingPriorityEnum('priority').notNull().default('NORMAL'),
+    status: housekeepingTaskStatusEnum('status').notNull().default('PENDING'),
+    assignedTo: uuid('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+    inspectedBy: uuid('inspected_by').references(() => users.id, { onDelete: 'set null' }),
+    notes: text('notes'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    inspectedAt: timestamp('inspected_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('housekeeping_tasks_room_date_active_uidx')
+      .on(table.roomId, table.taskDate)
+      .where(sql`${table.status} IN ('PENDING', 'IN_PROGRESS')`),
+    index('housekeeping_tasks_date_status_idx').on(table.taskDate, table.status),
+    index('housekeeping_tasks_assigned_idx').on(table.assignedTo, table.taskDate),
+  ],
+);
+
+export const emailDeliveries = pgTable(
+  'email_deliveries',
+  {
+    id: uuid('id').primaryKey(),
+    recipientEmail: varchar('recipient_email', { length: 255 }).notNull(),
+    template: varchar('template', { length: 64 }).notNull(),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    status: emailDeliveryStatusEnum('status').notNull(),
+    provider: varchar('provider', { length: 40 }).notNull(),
+    providerMessageId: varchar('provider_message_id', { length: 120 }),
+    errorMessage: text('error_message'),
+    entityType: varchar('entity_type', { length: 64 }),
+    entityId: uuid('entity_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('email_deliveries_created_at_idx').on(table.createdAt),
+    index('email_deliveries_status_idx').on(table.status),
   ],
 );

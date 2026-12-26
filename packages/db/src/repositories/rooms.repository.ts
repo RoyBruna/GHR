@@ -1,4 +1,10 @@
-import type { ListRoomsQuery, RoomDto, RoomStatus, RoomType } from '@ghr/shared';
+import type {
+  HousekeepingStatus,
+  ListRoomsQuery,
+  RoomDto,
+  RoomStatus,
+  RoomType,
+} from '@ghr/shared';
 import { AppError, ERROR_CODES, generateUuidV7 } from '@ghr/shared';
 import { and, asc, count, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { DbExecutor } from '../client';
@@ -12,6 +18,7 @@ export function mapRoomToDto(row: typeof rooms.$inferSelect): RoomDto {
     roomType: row.roomType,
     maxCapacity: row.maxCapacity,
     status: row.status,
+    housekeepingStatus: row.housekeepingStatus,
     notes: row.notes,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -189,6 +196,43 @@ export const roomsRepository = {
       .update(rooms)
       .set({
         status,
+        ...(options?.notes !== undefined ? { notes: options.notes } : {}),
+        version: sql`${rooms.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(and(...conditions))
+      .returning();
+
+    if (!updated) {
+      const existing = await this.findById(db, id);
+      if (!existing) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Habitación no encontrada.');
+      }
+      throw new AppError(
+        ERROR_CODES.VERSION_CONFLICT,
+        'La habitación fue modificada por otra operación. Recargá los datos.',
+        { currentVersion: existing.version },
+      );
+    }
+
+    return updated;
+  },
+
+  async updateHousekeepingStatus(
+    db: DbExecutor,
+    id: string,
+    housekeepingStatus: HousekeepingStatus,
+    options?: { expectedVersion?: number; notes?: string | null },
+  ): Promise<typeof rooms.$inferSelect> {
+    const conditions = [eq(rooms.id, id), isNull(rooms.deletedAt)];
+    if (options?.expectedVersion !== undefined) {
+      conditions.push(eq(rooms.version, options.expectedVersion));
+    }
+
+    const [updated] = await db
+      .update(rooms)
+      .set({
+        housekeepingStatus,
         ...(options?.notes !== undefined ? { notes: options.notes } : {}),
         version: sql`${rooms.version} + 1`,
         updatedAt: new Date(),

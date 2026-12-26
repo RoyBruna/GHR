@@ -309,6 +309,21 @@ export function GuestsOccupancyWorkspace({
       ),
     },
     {
+      key: 'housekeeping',
+      header: 'Limpieza',
+      render: (row) => {
+        const map = {
+          DIRTY: { label: 'Sucia', tone: 'danger' as const },
+          CLEANING: { label: 'En limpieza', tone: 'warning' as const },
+          CLEAN: { label: 'Limpia', tone: 'info' as const },
+          INSPECTED: { label: 'Inspeccionada', tone: 'success' as const },
+          OUT_OF_ORDER: { label: 'Fuera serv.', tone: 'neutral' as const },
+        };
+        const info = map[row.housekeepingStatus];
+        return <StatusBadge tone={info.tone}>{info.label}</StatusBadge>;
+      },
+    },
+    {
       key: 'actions',
       header: '',
       align: 'right',

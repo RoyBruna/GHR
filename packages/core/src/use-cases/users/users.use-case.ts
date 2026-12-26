@@ -16,7 +16,9 @@ import type {
 } from '@ghr/shared';
 import { AppError, assertCan, ERROR_CODES } from '@ghr/shared';
 import { recordAudit } from '../../audit';
+import { buildInvitationEmail } from '../../email/templates';
 import { generateOpaqueToken, sha256Hex } from '../../security/tokens';
+import { dispatchTrackedEmail } from '../email/email.use-case';
 import {
   assertStepUp,
   type AuthenticatedSession,
@@ -67,7 +69,7 @@ export async function createUserInvitationUseCase(
   assertCan(session.actor, 'users:create');
   assertStepUp(session);
 
-  return withAuthContext(
+  const result = await withAuthContext(
     deps.db,
     session.actor,
     async (tx) => {
@@ -107,6 +109,8 @@ export async function createUserInvitationUseCase(
         createdIp: meta.ipAddress,
       });
 
+      const settings = await settingsRepository.getHotelSettings(tx);
+
       await recordAudit(tx, {
         actorId: session.actor.userId,
         actorRole: session.actor.role,
@@ -127,10 +131,30 @@ export async function createUserInvitationUseCase(
         user: mapUserWithAreasToDto(created),
         invitationPath: `/invite/${rawToken}`,
         expiresAt: expiresAt.toISOString(),
+        hotelName: settings?.name ?? 'GHR Hotel',
       };
     },
     { enforceAppRole: deps.enforceAppRole },
   );
+
+  const origin = deps.appOrigin ?? 'http://localhost:3000';
+  await dispatchTrackedEmail(deps, {
+    to: result.user.email,
+    rendered: buildInvitationEmail({
+      hotelName: result.hotelName,
+      fullName: result.user.fullName,
+      actionUrl: `${origin}${result.invitationPath}`,
+      expiresLabel: '48 horas',
+    }),
+    entityType: 'user',
+    entityId: result.user.id,
+  });
+
+  return {
+    user: result.user,
+    invitationPath: result.invitationPath,
+    expiresAt: result.expiresAt,
+  };
 }
 
 export async function updateUserUseCase(

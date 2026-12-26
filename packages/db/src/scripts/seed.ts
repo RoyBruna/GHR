@@ -11,6 +11,7 @@ import { createDatabase } from '../client';
 import { withSystemContext } from '../context';
 import { auditRepository } from '../repositories/audit.repository';
 import { guestsRepository } from '../repositories/guests.repository';
+import { housekeepingRepository } from '../repositories/housekeeping.repository';
 import { reportsRepository } from '../repositories/reports.repository';
 import { reservationsRepository } from '../repositories/reservations.repository';
 import { roomsRepository } from '../repositories/rooms.repository';
@@ -589,6 +590,40 @@ async function main(): Promise<void> {
             reference: 'CAJA-YEST-01',
             recordedBy: ownerUser.user.id,
             receivedAt: new Date(now.getTime() - 86_400_000),
+          });
+        }
+      }
+
+      const hkToday = getTodayDateOnlyInTimeZone('America/Argentina/Buenos_Aires');
+      const existingTodayTasks = await housekeepingRepository.listTasks(tx, hkToday);
+      if (existingTodayTasks.length === 0) {
+        const hkUser = await usersRepository.findByEmail(tx, 'housekeeping@ghr.local');
+        const allRooms = await roomsRepository.list(tx);
+        const room201 = allRooms.find((r) => r.roomNumber === '201');
+        const room102 = allRooms.find((r) => r.roomNumber === '102');
+        if (room201) {
+          await roomsRepository.updateHousekeepingStatus(tx, room201.id, 'DIRTY');
+          await housekeepingRepository.createTask(tx, {
+            roomId: room201.id,
+            taskDate: hkToday,
+            priority: 'URGENT',
+            assignedTo: hkUser?.user.id ?? null,
+            notes: 'Limpieza profunda post check-out (prioridad llegada de la tarde).',
+          });
+        }
+        if (room102) {
+          await roomsRepository.updateHousekeepingStatus(tx, room102.id, 'CLEANING');
+          const task = await housekeepingRepository.createTask(tx, {
+            roomId: room102.id,
+            taskDate: hkToday,
+            priority: 'NORMAL',
+            assignedTo: hkUser?.user.id ?? null,
+            notes: 'Repaso diario y reposición de amenities.',
+          });
+          await housekeepingRepository.updateTaskWithOcc(tx, task.id, {
+            status: 'IN_PROGRESS',
+            startedAt: new Date(),
+            expectedVersion: task.version,
           });
         }
       }

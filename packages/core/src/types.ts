@@ -1,6 +1,7 @@
 import type { GhrDatabase } from '@ghr/db';
 import type { AuthActor, ClientType } from '@ghr/shared';
 import { AppError, ERROR_CODES } from '@ghr/shared';
+import type { EmailProvider } from './security/email';
 import type { RateLimiter } from './security/rate-limiter';
 import type { StorageProvider } from './security/storage';
 
@@ -39,6 +40,8 @@ export interface CoreDeps {
   db: GhrDatabase;
   rateLimiter: RateLimiter;
   storage?: StorageProvider;
+  email?: EmailProvider;
+  appOrigin?: string;
   enforceAppRole?: boolean;
 }
 

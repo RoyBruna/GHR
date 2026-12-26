@@ -50,8 +50,13 @@ export function AuthenticatedShell({
     ];
 
     if (userRole === 'OWNER' || userRole === 'MANAGER' || isFrontDesk) {
-      items.push({ href: '/guests', label: 'Huéspedes y ocupación' });
+      items.push(
+        { href: '/guests', label: 'Huéspedes y ocupación' },
+        { href: '/cash', label: 'Caja y arqueo' },
+      );
     }
+
+    items.push({ href: '/housekeeping', label: 'Housekeeping' });
 
     if (userRole === 'OWNER') {
       items.push(

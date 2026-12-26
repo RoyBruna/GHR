@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {
   type CoreDeps,
+  createEmailProvider,
   createRateLimiter,
   LocalSignedStorageProvider,
   S3R2StorageProvider,
@@ -58,6 +59,11 @@ export function getCoreDeps(): CoreDeps {
     db: dbHandle.db,
     rateLimiter,
     storage: resolveStorageProvider(env),
+    email: createEmailProvider({
+      resendApiKey: env.RESEND_API_KEY,
+      emailFrom: env.EMAIL_FROM,
+    }),
+    appOrigin: env.APP_ORIGIN,
   };
 
   globalForRuntime.__ghrRuntime = { dbHandle, deps };

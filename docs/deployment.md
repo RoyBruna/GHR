@@ -45,20 +45,22 @@ Esta guía cubre la puesta en marcha productiva de **GHR Web/API** (Vercel + Neo
    - **Framework Preset:** `Next.js`
 3. Cargá las variables de entorno en **Production** (y sus equivalentes aislados en **Preview**):
 
-| Variable                   | Requerida | Descripción                                                      |
-| -------------------------- | --------- | ---------------------------------------------------------------- |
-| `NODE_ENV`                 | Sí        | `production`                                                     |
-| `APP_ORIGIN`               | Sí        | URL exacta HTTPS de producción (ej. `https://ghr.tudominio.com`) |
-| `DATABASE_URL`             | Sí        | Pooler Neon de `main` con usuario `ghr_app_role`                 |
-| `AUTH_CSRF_SECRET`         | Sí        | `openssl rand -hex 32` (único por entorno)                       |
-| `R2_ENDPOINT`              | Sí (prod) | Endpoint S3 de Cloudflare R2                                     |
-| `R2_BUCKET_NAME`           | Sí (prod) | Bucket privado de adjuntos                                       |
-| `R2_ACCESS_KEY_ID`         | Sí (prod) | Key ID del token R2                                              |
-| `R2_SECRET_ACCESS_KEY`     | Sí (prod) | Secret del token R2                                              |
-| `UPSTASH_REDIS_REST_URL`   | Opcional  | Rate limiting distribuido serverless                             |
-| `UPSTASH_REDIS_REST_TOKEN` | Opcional  | Token REST de Upstash                                            |
-| `SENTRY_DSN`               | Opcional  | Telemetría de errores con scrubbing automático de PII            |
-| `LOG_LEVEL`                | Opcional  | `info` (default)                                                 |
+| Variable                   | Requerida | Descripción                                                                   |
+| -------------------------- | --------- | ----------------------------------------------------------------------------- |
+| `NODE_ENV`                 | Sí        | `production`                                                                  |
+| `APP_ORIGIN`               | Sí        | URL exacta HTTPS de producción (ej. `https://ghr.tudominio.com`)              |
+| `DATABASE_URL`             | Sí        | Pooler Neon de `main` con usuario `ghr_app_role`                              |
+| `AUTH_CSRF_SECRET`         | Sí        | `openssl rand -hex 32` (único por entorno)                                    |
+| `R2_ENDPOINT`              | Sí (prod) | Endpoint S3 de Cloudflare R2                                                  |
+| `R2_BUCKET_NAME`           | Sí (prod) | Bucket privado de adjuntos                                                    |
+| `R2_ACCESS_KEY_ID`         | Sí (prod) | Key ID del token R2                                                           |
+| `R2_SECRET_ACCESS_KEY`     | Sí (prod) | Secret del token R2                                                           |
+| `UPSTASH_REDIS_REST_URL`   | Opcional  | Rate limiting distribuido serverless                                          |
+| `UPSTASH_REDIS_REST_TOKEN` | Opcional  | Token REST de Upstash                                                         |
+| `RESEND_API_KEY`           | Opcional  | API key de Resend para emails automáticos (invitaciones, reset y solicitudes) |
+| `EMAIL_FROM`               | Opcional  | Remitente verificado (ej. `GHR Hotel <notificaciones@tudominio.com>`)         |
+| `SENTRY_DSN`               | Opcional  | Telemetría de errores con scrubbing automático de PII                         |
+| `LOG_LEVEL`                | Opcional  | `info` (default)                                                              |
 
 ## 4. Backups automáticos en GitHub Actions
 

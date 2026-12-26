@@ -21,7 +21,7 @@ flowchart LR
 - `apps/web`: Next.js 15 App Router (interfaz operativa/administrativa y API REST `/api/v1/*`).
 - `apps/desktop`: Aplicación de escritorio Windows **GHR Recepción** (Tauri v2: shell Rust + Keychain/Credential Manager + React/Vite/Tailwind), con instaladores NSIS `.exe` y `.msi`.
 - `packages/shared`: Dominio puro (RBAC, roster/conflictos, turnos nocturnos, analítica, política de contraseñas, UUIDv7, fechas/TZ), schemas Zod y design tokens.
-- `packages/db`: Schema Drizzle ORM, migraciones SQL versionadas (`0000`–`0004` con `FORCE RLS`, `EXCLUDE USING gist` y triggers de inmutabilidad), repositorios y scripts.
+- `packages/db`: Schema Drizzle ORM, migraciones SQL versionadas (`0000`–`0005` con `FORCE RLS`, `EXCLUDE USING gist` y triggers de inmutabilidad), repositorios y scripts.
 - `packages/core`: Casos de uso, cache en memoria de lecturas calientes (`WeakMap`), rate limiting, sanitización de imágenes (`sharp`), almacenamiento privado R2/local, telemetría opcional con scrubbing de PII, logging estructurado Pino y auditoría.
 - `packages/ui`: Design system sobrio (WCAG AA, radios `<= 4px`, bordes `1px`, `tabular-nums`).
 - `packages/config`: Configuraciones compartidas de TypeScript.
@@ -36,6 +36,7 @@ flowchart LR
 - **Fase 6:** Dashboards consolidados (`OWNER`/`MANAGER` y `EMPLOYEE`), visor de auditoría y exportaciones operativas CSV/PDF.
 - **Fase 7:** Aplicación de escritorio Windows Tauri v2 (vista Recepción "Hoy", bloqueo `Ctrl+L` e inactividad, Credenciales en Windows Credential Manager, workflow NSIS/MSI).
 - **Fase 8:** Hardening de seguridad, telemetría opcional con scrubbing de PII, probe de salud `?check=db`, páginas legales (`/legal/terms`, `/legal/privacy`), suite E2E + WCAG AA (Playwright + Axe), backup diario cifrado y documentación de producción/ADRs.
+- **Fase 9:** Extensiones operativas — **9A Arqueo y cierre de caja por turno** (inmutable, detección de sobrantes/faltantes y alertas), **9B Housekeeping por habitación** (limpieza automática al check-out y bloqueo de check-in en habitaciones sucias/fuera de servicio) y **9C Email transaccional** opcional con Resend y log de envíos sin exponer tokens.
 
 ## Requisitos Previos
 

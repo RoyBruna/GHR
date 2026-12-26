@@ -1,5 +1,6 @@
 import { getHotelSettingsUseCase, listWorkAreasUseCase } from '@ghr/core';
 import { redirect } from 'next/navigation';
+import { EmailNotificationsPanel } from '@/components/settings/email-notifications-panel';
 import { SettingsManagement } from '@/components/settings/settings-management';
 import { requireServerSession } from '@/lib/http/server-auth';
 import { getCoreDeps } from '@/lib/runtime';
@@ -18,5 +19,10 @@ export default async function SettingsPage() {
     listWorkAreasUseCase(deps, session, true),
   ]);
 
-  return <SettingsManagement initialSettings={settings} initialAreas={areas} />;
+  return (
+    <div className="space-y-5">
+      <SettingsManagement initialSettings={settings} initialAreas={areas} />
+      <EmailNotificationsPanel timezone={settings.timezone} />
+    </div>
+  );
 }

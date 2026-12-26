@@ -39,6 +39,7 @@ import {
   loginUseCase,
   MemoryRateLimiter,
   recordReservationPaymentUseCase,
+  updateRoomHousekeepingStatusUseCase,
 } from '../index';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -376,6 +377,16 @@ describe('Phase 5 Guests, Rooms, Reservations, Payments & Occupancy Integration'
   it('tracks partial/mixed payments idempotently with immutable ledger and keeps totals after PII anonymization', async () => {
     const owner = (await authenticateSessionUseCase(deps, ownerToken))!;
     const front = (await authenticateSessionUseCase(deps, frontDeskToken))!;
+    const room102Before = (await listRoomsUseCase(deps, front)).find((r) => r.id === room102Id)!;
+    if (room102Before.housekeepingStatus === 'DIRTY') {
+      await updateRoomHousekeepingStatusUseCase(
+        deps,
+        front,
+        room102Id,
+        { housekeepingStatus: 'CLEAN', expectedVersion: room102Before.version },
+        meta(),
+      );
+    }
 
     const guest = await createGuestUseCase(
       deps,

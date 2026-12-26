@@ -32,6 +32,11 @@ export const ACTIONS = [
   'finance:read',
   'audit:read',
   'desktop:use',
+  'cash:operate',
+  'cash:read_all',
+  'housekeeping:read',
+  'housekeeping:manage',
+  'email:manage',
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];
@@ -93,12 +98,14 @@ export function can(actor: AuthActor, action: Action, ctx?: ResourceContext): bo
     case 'guests:anonymize':
     case 'finance:read':
     case 'audit:read':
+    case 'email:manage':
       return false;
 
     case 'settings:read':
     case 'areas:read':
     case 'requests:create':
     case 'reports:submit':
+    case 'housekeeping:read':
       return true;
 
     case 'roster:read_own':
@@ -143,6 +150,13 @@ export function can(actor: AuthActor, action: Action, ctx?: ResourceContext): bo
 
     case 'desktop:use':
       return actor.role === 'MANAGER' || actor.isFrontDesk;
+
+    case 'cash:operate':
+      return actor.role === 'MANAGER' || actor.isFrontDesk;
+
+    case 'cash:read_all':
+    case 'housekeeping:manage':
+      return actor.role === 'MANAGER';
 
     default: {
       const _exhaustive: never = action;
