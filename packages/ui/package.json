@@ -19,7 +19,7 @@
   "dependencies": {
     "@ghr/shared": "workspace:*",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
     "react": "^19.0.0",
