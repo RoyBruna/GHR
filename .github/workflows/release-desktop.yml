@@ -1,0 +1,69 @@
+name: Release Desktop (Windows Installer)
+
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    name: Build NSIS & MSI Windows Installers
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared, UI, and desktop frontend
+        run: pnpm --filter @ghr/desktop... build
+
+      - name: Verify zero DB secrets in desktop bundle
+        shell: pwsh
+        run: |
+          $hits = Get-ChildItem -Path "apps/desktop/dist" -Recurse -File | Select-String -Pattern "npg_|postgres(ql)?://[^`"'\s]+@|ep-[a-z0-9-]+\..*neon\.tech|DATABASE_URL|AUTH_CSRF_SECRET" -CaseSensitive:$false
+          if ($hits) {
+            Write-Error "Forbidden database/secret references found in desktop dist bundle!"
+            $hits | ForEach-Object { Write-Host $_ }
+            exit 1
+          }
+          Write-Host "DESKTOP_BUNDLE_SCAN=CLEAN"
+
+      - name: Lint and test Rust shell
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Build signed Windows installers (NSIS .exe + MSI)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: desktop-v__VERSION__
+          releaseName: 'GHR Recepción v__VERSION__'
+          releaseBody: 'Instalador oficial Windows (.exe NSIS y .msi) con verificación de firma Ed25519.'
+          releaseDraft: true
+          prerelease: false

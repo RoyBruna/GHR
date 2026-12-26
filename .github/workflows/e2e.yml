@@ -1,0 +1,62 @@
+name: E2E (Playwright + Axe WCAG AA)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Critical Flows & WCAG AA Audit
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: production
+      APP_ORIGIN: http://localhost:3000
+      PLAYWRIGHT_BASE_URL: http://localhost:3000
+      DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+      AUTH_CSRF_SECRET: ${{ secrets.E2E_AUTH_CSRF_SECRET }}
+      E2E_OWNER_EMAIL: ${{ secrets.E2E_OWNER_EMAIL }}
+      E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$AUTH_CSRF_SECRET" ] || [ -z "$E2E_OWNER_PASSWORD" ]; then
+            echo "Missing required E2E secrets (E2E_DATABASE_URL, E2E_AUTH_CSRF_SECRET, E2E_OWNER_PASSWORD)."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @ghr/web exec playwright install --with-deps chromium
+
+      - name: Build web app
+        run: pnpm --filter @ghr/web... build
+
+      - name: Run Playwright E2E against production server
+        run: |
+          pnpm --filter @ghr/web start &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/v1/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          pnpm test:e2e
