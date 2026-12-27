@@ -174,7 +174,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
       deps,
       owner,
       {
-        workDate: '2026-12-31',
+        workDate: '2024-12-31',
         startTime: '22:00',
         endTime: '06:00',
         areaId: receptionAreaId,
@@ -188,7 +188,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
       deps,
       owner,
       {
-        workDate: '2026-12-30',
+        workDate: '2024-12-30',
         startTime: '08:00',
         endTime: '16:00',
         areaId: receptionAreaId,
@@ -202,7 +202,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
       deps,
       owner,
       {
-        workDate: '2026-12-28',
+        workDate: '2024-12-28',
         startTime: '08:00',
         endTime: '16:00',
         areaId: receptionAreaId,
@@ -214,8 +214,8 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
     );
 
     const decReport = await getWorkedHoursReportUseCase(deps, owner, {
-      from: '2026-12-01',
-      to: '2026-12-31',
+      from: '2024-12-01',
+      to: '2024-12-31',
     });
     expect(decReport.totals.totalShifts).toBe(2);
     expect(decReport.totals.dayHours).toBe(8);
@@ -223,8 +223,8 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
     expect(decReport.totals.totalHours).toBe(10);
 
     const janReport = await getWorkedHoursReportUseCase(deps, owner, {
-      from: '2027-01-01',
-      to: '2027-01-31',
+      from: '2025-01-01',
+      to: '2025-01-31',
     });
     expect(janReport.totals.totalShifts).toBe(1);
     expect(janReport.totals.dayHours).toBe(0);
@@ -232,7 +232,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
     expect(janReport.totals.totalHours).toBe(6);
 
     await expect(
-      getWorkedHoursReportUseCase(deps, owner, { from: '2026-01-01', to: '2026-05-01' }),
+      getWorkedHoursReportUseCase(deps, owner, { from: '2024-01-01', to: '2024-05-01' }),
     ).rejects.toMatchObject({ code: ERROR_CODES.VALIDATION_ERROR });
   });
 
@@ -278,7 +278,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
     const hrsCsv = await exportWorkedHoursCsvUseCase(
       deps,
       owner,
-      { from: '2026-12-01', to: '2026-12-31' },
+      { from: '2024-12-01', to: '2024-12-31' },
       meta(),
     );
     expect(hrsCsv.content.startsWith('\uFEFF')).toBe(true);
@@ -291,7 +291,7 @@ describe('Phase 6 Reporting, Exports, Audit Viewer, Dashboards & Cache Integrati
     const hrsPdf = await exportWorkedHoursPdfUseCase(
       deps,
       owner,
-      { from: '2026-12-01', to: '2026-12-31' },
+      { from: '2024-12-01', to: '2024-12-31' },
       meta(),
     );
 
